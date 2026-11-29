@@ -7,14 +7,14 @@
 #include <stack>
 #include <unordered_map>
 #include <mutex>
-#include <platform/file-system/file.h>
-#include <platform/file-system/path.h>
+#include <the-engine/platform/types/file.h>
+#include <the-engine/platform/types/path.h>
 
 
 namespace TheEngine::Platform
 {
 	class Path;
-	class FileSystem;
+	class IFileSystem;
 	//class File;
 }
 
@@ -92,8 +92,6 @@ namespace TheEngine::AudioSystem
 
 	
 
-	private:
-
 		struct AudioFileAsset
 		{
 			TheEngine::Platform::File file;
@@ -132,16 +130,15 @@ namespace TheEngine::AudioSystem
 
 
 
-		TheEngine::Platform::FileSystem&  m_fileSystem;
+		TheEngine::Platform::IFileSystem&  m_fileSystem;
 
-	private:
 
 		AudioSystem(const AudioSystem&) = delete;
 		AudioSystem& operator=(const AudioSystem&) = delete;
 
 	public:
 
-		AudioSystem(TheEngine::Platform::FileSystem& fileSystem);
+		AudioSystem(TheEngine::Platform::IFileSystem& fileSystem);
 
 		~AudioSystem();
 
