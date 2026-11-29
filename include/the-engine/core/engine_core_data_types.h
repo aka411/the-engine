@@ -1,12 +1,9 @@
 #pragma once
 #include <cstdint>
 #include <string>
-#include <array>
 
 
-#ifdef PLATFORM_ANDROID
-struct android_app;
-#endif
+
 
 namespace TheEngine
 {
@@ -44,20 +41,11 @@ namespace TheEngine
 
 	struct EngineConfiguration
 	{
-
 		TheEngine::RenderingAPI renderingAPI{ RenderingAPI::VULKAN_1_3};
 
-		
 		Extend2D logicalWindowExtend{};
 
-	
 		std::string windowName{};
-
-
-
-#ifdef PLATFORM_ANDROID
-		android_app* androidApp{ nullptr };
-#endif
 	};
 
 
