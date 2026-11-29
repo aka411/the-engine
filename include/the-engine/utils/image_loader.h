@@ -1,12 +1,13 @@
 #pragma once
-#include <rendering-system/rhi/data-structures/gpu_texture_data_structures.h>
-
+#include <the-engine/rendering-system/types/texture.h>
+#include <vector>
+#include <cstddef>
 
 
 namespace TheEngine::Platform
 {
 	class Path;
-	class FileSystem;
+	class IFileSystem;
 }
 
 
@@ -18,13 +19,13 @@ namespace TheEngine
 	{
 	private:
 
-		TheEngine::Platform::FileSystem& m_fileSystem;
+		TheEngine::Platform::IFileSystem& m_fileSystem;
 
 	public:
 
-		ImageLoader(TheEngine::Platform::FileSystem& fileSystem);//file system
+		ImageLoader(TheEngine::Platform::IFileSystem& fileSystem);//file system
 
-		TheEngine::RenderingSystem::TextureCreateInfo loadTextureFile(const TheEngine::Platform::Path& path,Memory::MemoryBlock& memoryBlock);
+		TheEngine::RenderingSystem::TextureCreateInfo loadTextureFile(const TheEngine::Platform::Path& path, std::vector<std::byte>& data);
 	};
 
 }

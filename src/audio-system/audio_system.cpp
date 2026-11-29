@@ -1,11 +1,12 @@
 #include <cstring>
 #include <math.h>
-
-#include <audio-system/audio_system.h>
-#include <platform/file-system/file_system.h>
-#include <platform/file-system/path.h>
 #include <cassert>
 #include <algorithm>
+
+#include <the-engine/audio-system/audio_system.h>
+#include <the-engine/platform/i_file_system.h>
+#include <the-engine/platform/types/path.h>
+
 
 
 namespace TheEngine::AudioSystem
@@ -205,7 +206,7 @@ namespace TheEngine::AudioSystem
 
 
 
-	AudioSystem::AudioSystem(TheEngine::Platform::FileSystem& fileSystem) :
+	AudioSystem::AudioSystem(TheEngine::Platform::IFileSystem& fileSystem) :
 		m_fileSystem(fileSystem)
 	{
 
