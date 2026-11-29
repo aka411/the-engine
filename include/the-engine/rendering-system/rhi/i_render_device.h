@@ -1,6 +1,6 @@
 #pragma once
 #include <memory>
-#include <core/engine_core_data_types.h>
+#include <the-engine/core/engine_core_data_types.h>
 
 
 namespace TheEngine::RenderingSystem
@@ -16,11 +16,12 @@ namespace TheEngine::RenderingSystem
 
 	class IPipelineBuilder;
 
+
 	class IRenderDevice
 	{
 
 	protected:
-	
+
 		std::string GPU_NAME;
 
 		const RenderingAPI m_renderingAPI;
@@ -29,10 +30,9 @@ namespace TheEngine::RenderingSystem
 		std::unique_ptr<ITransferManager> m_transferManager;
 
 		std::unique_ptr<IPipelineManager> m_pipelineManager;
-		std::unique_ptr<ISamplerManager> m_samplerManager;
 		std::unique_ptr<ITextureManager> m_textureManager;
 		std::unique_ptr<IShaderManager> m_shaderManager;
-	
+
 
 		std::unique_ptr<IPresentationSystem> m_presentationSystem;
 
@@ -41,25 +41,29 @@ namespace TheEngine::RenderingSystem
 
 		IRenderDevice(const RenderingAPI renderingAPI);
 
-		virtual ~IRenderDevice();
+		virtual ~IRenderDevice() = default;
 
 
-		//no need to make them virtual i guess
-		virtual IBufferManager& getBufferManager();
+		IBufferManager& getBufferManager();// Expose to user
 
 
-		virtual ISamplerManager& getSamplerManager();
-		virtual ITextureManager& getTextureManager();
-		virtual IShaderManager& getShaderManager();
-		virtual ITransferManager& getTransferManager();
-		virtual IPipelineManager& getPipelineManager();
+		ITextureManager& getTextureManager(); // Could hog GPU // Expose to user
+		IShaderManager& getShaderManager();
+		ITransferManager& getTransferManager();  // Could hog GPU // Expose to user
+		IPipelineManager& getPipelineManager();
 
 
-		virtual IPresentationSystem& getPresentationSystem();
+		//move command buffer to here RenderDevice
+		IPresentationSystem& getPresentationSystem();  // Could hog GPU
 
-		virtual void beginFrame(const uint32_t frameIndex) = 0;
+	
 
+		//Should be stateless
+		//virtual void beginFrame(const uint32_t frameIndex) = 0;
 
+		virtual void waitTillGPUIdle() = 0;
+
+	
 	};
 
 
