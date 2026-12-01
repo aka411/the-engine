@@ -1,16 +1,16 @@
 
-#include <rendering-system/api-backend/vulkan/vulkan_texture_manager.h>
-#include <rendering-system/api-backend/vulkan/vulkan_transfer_manager.h>
-#include <rendering-system/api-backend/vulkan/utils/engine_to_vulkan_types.h>
 #include <vk_mem_alloc.h>
-
-#include <rendering-system/api-backend/vulkan/vulkan-only/vulkan_context.h>
-#include <rendering-system/api-backend/vulkan/vulkan_sampler_manager.h>
+#include <the-engine/rendering-system/types/resource.h>
+#include <the-engine/rendering-system/types/texture.h>
+#include <the-engine/rendering-system/api-backend/vulkan/vulkan_texture_manager.h>
+#include <the-engine/rendering-system/api-backend/vulkan/utils/vulkan_type_convertors.h>
+#include <the-engine/rendering-system/api-backend/vulkan/vulkan_render_device.h>
+#include <the-engine/rendering-system/api-backend/vulkan/types/vulkan_profile_limits.h>
 
 namespace TheEngine::RenderingSystem::VulkanBackend
 {
 
-	VkImageAspectFlags getVkAspectFlags(ResourceFormat format)
+	VkImageAspectFlags toVkAspectFlags(const ResourceFormat format)
 	{
 		switch (format)
 		{
@@ -25,7 +25,6 @@ namespace TheEngine::RenderingSystem::VulkanBackend
 			return VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT;
 
 			// Everything else is Color
-			// Includes UNORM, SRGB, FLOAT, and UINT formats
 		case ResourceFormat::UNKNOWN:
 		default:
 			//assert(false && "Unknown ResourceFormat used to create texture ");
@@ -33,7 +32,7 @@ namespace TheEngine::RenderingSystem::VulkanBackend
 		}
 	}
 
-	VkImageViewType getVkImageViewType(TextureType type)
+	VkImageViewType toVkImageViewType(const TextureType type)
 	{
 		switch (type) 
 		{
@@ -42,7 +41,7 @@ namespace TheEngine::RenderingSystem::VulkanBackend
 		case TextureType::TEXTURE_3D:       return VK_IMAGE_VIEW_TYPE_3D;
 		case TextureType::TEXTURE_CUBE_MAP: return VK_IMAGE_VIEW_TYPE_CUBE;
 		case TextureType::TEXTURE_2D_ARRAY: return VK_IMAGE_VIEW_TYPE_2D_ARRAY;
-			// case TextureType::UNKNOWN:          return VK_IMAGE_VIEW_TYPE_2D; // Default fallback
+			// case TextureType::UNKNOWN:          return VK_IMAGE_VIEW_TYPE_2D; 
 		default:
 			assert(false && "Unknown TextureType used to create texture ");
 			return VK_IMAGE_VIEW_TYPE_2D;
@@ -50,14 +49,6 @@ namespace TheEngine::RenderingSystem::VulkanBackend
 	}
 
 
-
-
-	void VulkanTextureManager::setVulkanTransferManager(VulkanTransferManager& vulkanTransferManager)
-	{
-		assert(m_vulkanTransferManager == nullptr && "Error : Tried to reassign Vulkan Transfer Manager");
-		//assert(vulkanTransferManager != nullptr);
-		m_vulkanTransferManager = &vulkanTransferManager;
-	}
 
 	void VulkanTextureManager::updateBindlessSlot(const uint64_t slotIndex, VkSampler sampler, VkImageView imageView)
 	{
@@ -77,7 +68,7 @@ namespace TheEngine::RenderingSystem::VulkanBackend
 		write.descriptorCount = 1;
 		write.pImageInfo = &imageInfo;
 
-		vkUpdateDescriptorSets(m_vulkanContext.vkDevice, 1, &write, 0, nullptr);
+		vkUpdateDescriptorSets(m_vulkanRenderDevice.getVkDevice(), 1, &write, 0, nullptr);
 
 	}
 
@@ -90,30 +81,28 @@ namespace TheEngine::RenderingSystem::VulkanBackend
 		return index;
 	}
 
-	VulkanTextureManager::VulkanTextureManager(VulkanContext& vulkanContext, VulkanSamplerManager& vulkanSamplerManager) :
-		m_vulkanContext(vulkanContext),
-		m_vulkanSamplerManager(vulkanSamplerManager)
+	VulkanTextureManager::VulkanTextureManager(VulkanRenderDevice& vulkanRenderDevice) :
+		m_vulkanRenderDevice(vulkanRenderDevice),
+		m_vulkanSamplerManager(vulkanRenderDevice)
 	{
 
+	
+		uint32_t maxImages{ MAX_BINDLESS_IMAGES };
 
-
-
-		//This has to match when creating pipeline aslo
-		uint32_t maxImages = 4096;
-
-		VkDescriptorPoolSize imagePoolSizes[] = {
+		VkDescriptorPoolSize imagePoolSizes[] = 
+		{
 			{ VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, maxImages }
 		};
 
 		VkDescriptorPoolCreateInfo imagePoolInfo{};
 		imagePoolInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
 		imagePoolInfo.flags = VK_DESCRIPTOR_POOL_CREATE_UPDATE_AFTER_BIND_BIT;
-		imagePoolInfo.maxSets = 1; // We only need one giant set
+		imagePoolInfo.maxSets = 1;
 		imagePoolInfo.poolSizeCount = 1;
 		imagePoolInfo.pPoolSizes = imagePoolSizes;
 
 
-		if (vkCreateDescriptorPool(m_vulkanContext.vkDevice, &imagePoolInfo, nullptr, &m_bindlessImageVkDescriptorPool) != VK_SUCCESS)
+		if (vkCreateDescriptorPool(m_vulkanRenderDevice.getVkDevice(), &imagePoolInfo, nullptr, &m_bindlessImageVkDescriptorPool) != VK_SUCCESS)
 		{
 			assert(false && "Failed to create bindless descriptor pool!");
 		}
@@ -124,7 +113,7 @@ namespace TheEngine::RenderingSystem::VulkanBackend
 		binding.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
 		binding.descriptorCount = maxImages; 
 		binding.stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
-
+	
 		VkDescriptorBindingFlags flags =
 			VK_DESCRIPTOR_BINDING_UPDATE_AFTER_BIND_BIT |
 			VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT |
@@ -134,7 +123,7 @@ namespace TheEngine::RenderingSystem::VulkanBackend
 		layoutFlags.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO;
 		layoutFlags.bindingCount = 1;
 		layoutFlags.pBindingFlags = &flags;
-
+		
 		VkDescriptorSetLayoutCreateInfo layoutInfo{};
 		layoutInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
 		layoutInfo.pNext = &layoutFlags;
@@ -145,7 +134,7 @@ namespace TheEngine::RenderingSystem::VulkanBackend
 
 		VkDescriptorSetLayout vkDescriptorSetLayout;
 
-		vkCreateDescriptorSetLayout(m_vulkanContext.vkDevice, &layoutInfo, nullptr, &vkDescriptorSetLayout);
+		vkCreateDescriptorSetLayout(m_vulkanRenderDevice.getVkDevice(), &layoutInfo, nullptr, &vkDescriptorSetLayout);
 
 
 
@@ -162,7 +151,7 @@ namespace TheEngine::RenderingSystem::VulkanBackend
 		allocInfo.pSetLayouts = &vkDescriptorSetLayout;
 
 
-		vkAllocateDescriptorSets(m_vulkanContext.vkDevice, &allocInfo, &m_bindlessImageVkDescriptorSet);
+		vkAllocateDescriptorSets(m_vulkanRenderDevice.getVkDevice(), &allocInfo, &m_bindlessImageVkDescriptorSet);
 
 	}
 
@@ -186,12 +175,14 @@ namespace TheEngine::RenderingSystem::VulkanBackend
 		imageInfo.extent.depth = desc.depth;
 		imageInfo.mipLevels = std::max(1u, desc.mipLevelCount);
 		imageInfo.arrayLayers = std::max(1u, desc.arrayLayerCount);
-		imageInfo.format = resourceFormatToVkFormat(desc.format);
+		imageInfo.format = toVkFormat(desc.format);
 		imageInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
 		imageInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-		imageInfo.usage = textureUsageFlagsToVkImageUsageFlags(desc.usageFlags);
-		imageInfo.samples = getVkSampleCount(desc.sampleCount);
+		imageInfo.usage = toVkImageUsageFlags(desc.usageFlags);
+		imageInfo.samples = toVkSampleCountFlagBits(desc.sampleCount);
+
 		imageInfo.sharingMode = VK_SHARING_MODE_EXCLUSIVE;//POINT OF HEADACHE IN DESIGN
+
 		imageInfo.pQueueFamilyIndices = nullptr;
 
 
@@ -206,12 +197,12 @@ namespace TheEngine::RenderingSystem::VulkanBackend
 		VmaAllocation allocation;
 
 		VmaAllocationCreateInfo allocInfo{};
-		allocInfo.usage = VMA_MEMORY_USAGE_AUTO; // Let VMA decide the best location
-		// If this is a texture we update often from CPU, use VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT
+		allocInfo.usage = VMA_MEMORY_USAGE_AUTO;
+	
 
 
 		VkResult result = vmaCreateImage(
-			m_vulkanContext.vmaAllocator,
+			m_vulkanRenderDevice.getVmaAllocator(),
 			&imageInfo,
 			&allocInfo,
 			&vkImage,
@@ -229,26 +220,23 @@ namespace TheEngine::RenderingSystem::VulkanBackend
 		VkImageViewCreateInfo viewInfo{};
 		viewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
 		viewInfo.image = vkImage;
-		viewInfo.viewType = getVkImageViewType(desc.type);
+		viewInfo.viewType = toVkImageViewType(desc.type);
 		viewInfo.format = imageInfo.format;
-		viewInfo.subresourceRange.aspectMask = getVkAspectFlags(desc.format);
+		viewInfo.subresourceRange.aspectMask = toVkAspectFlags(desc.format);
 		viewInfo.subresourceRange.baseMipLevel = 0;
 		viewInfo.subresourceRange.levelCount = desc.mipLevelCount;
 		viewInfo.subresourceRange.baseArrayLayer = 0;
 		viewInfo.subresourceRange.layerCount = desc.arrayLayerCount;
 
-		VkImageView imageView;
-		vkCreateImageView(m_vulkanContext.vkDevice, &viewInfo, nullptr, &imageView);
+		VkImageView imageView{};
+		vkCreateImageView(m_vulkanRenderDevice.getVkDevice(), &viewInfo, nullptr, &imageView);
 
 
-		VkSampler vkSampler = m_vulkanSamplerManager.getOrCreateVkSampler(textureCreateInfo.samplerCreateInfo);
+		VkSampler vkSampler = m_vulkanSamplerManager.getVkSampler(textureCreateInfo.samplerCreateInfo);
 
 
 
-
-	
-
-		VulkanTexture vulkanTexture;
+		VulkanTexture vulkanTexture{};
 
 		vulkanTexture.createinfo = textureCreateInfo;
 		vulkanTexture.vkImage = vkImage;
@@ -258,10 +246,9 @@ namespace TheEngine::RenderingSystem::VulkanBackend
 
 
 
-		TextureHandle textureHandle;
+		TextureHandle textureHandle{};
 		textureHandle.id = storeVulkanTexture(vulkanTexture);
 	
-
 
 
 		if (textureCreateInfo.makeBindless)
@@ -276,46 +263,22 @@ namespace TheEngine::RenderingSystem::VulkanBackend
 	}
 
 
-	TextureHandle VulkanTextureManager::createTexture(const TextureCreateInfo& info, TheEngine::Memory::MemoryBlock&& initialData)
+
+	TextureHandle VulkanTextureManager::createTexture(const TextureCreateInfo& textureCreateInfo, const std::byte* data, const size_t size)
 	{
-
-		 const TextureHandle textureHandle = createTexture(info);
-       
-        if (initialData.getData() != nullptr)
-        {
-            ImageTransferRequest transferRequest(std::move(initialData), info.desc);
-     
-			VkImage vkImage = getVulkanTexture(textureHandle).vkImage;
-
-			assert(m_vulkanTransferManager != nullptr);
-            m_vulkanTransferManager->transferToImage(std::move(transferRequest), vkImage);
-        }
-
-        return textureHandle;
+		assert(false && "TODO");
+		return TextureHandle{};
 	}
-
-
-
 
 
 	void VulkanTextureManager::destroyTexture(const TextureHandle& textureHandle)
 	{
 		const auto vulkanTexture = getVulkanTexture(textureHandle);
-
+		
 		vmaDestroyImage(
-			m_vulkanContext.vmaAllocator,
+			m_vulkanRenderDevice.getVmaAllocator(),
 			vulkanTexture.vkImage,
 			vulkanTexture.vmaAllocation);
-
-	}
-
-
-
-
-	VkDescriptorSet VulkanTextureManager::getBindlessImageVkDescriptorSet()
-	{
-
-		return m_bindlessImageVkDescriptorSet;
 
 	}
 

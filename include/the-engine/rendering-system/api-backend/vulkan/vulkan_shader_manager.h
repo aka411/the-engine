@@ -1,96 +1,74 @@
 #pragma once
-#include <vector>
-
+#include <the-engine/rendering-system/rhi/i_shader_manager.h>
+#include <the-engine/rendering-system/types/rendering_system_handles.h>
 #include <volk.h>
+#include <shaderc/shaderc.hpp>
+#include <the-engine/utils/stack_vector.h>
+#include <the-engine/utils/slot_vector.h>
+#include <spirv_reflect.h>
+#include <the-engine/rendering-system/types/pipeline/descriptor_layouts.h>
+#include <map>
+#include <the-engine/rendering-system/types/pipeline/pipeline_layouts.h>
 
-#include <rendering-system/rhi/i_shader_manager.h>
-#include <rendering-system/api-backend/vulkan/vulkan_render_device.h>
-#include <rendering-system/rhi/data-structures/vertex_layout.h>
-#include <rendering-system/rhi/data-structures/descriptor_set_layout.h>
-#include <rendering-system/api-backend/vulkan/utils/vulkan_shader_compiler.h>
-
-
-namespace TheEngine::Platform
-{
-	class FileSystem;
-
-}
 
 namespace TheEngine::RenderingSystem::VulkanBackend
 {
 
 
-	class ShaderReflection
+
+
+	struct VulkanShaderStage
 	{
-	private:
-
-		
-
-		std::vector<DescriptorSetLayout> m_descriptorSetLayouts;
-
-		VertexLayout m_vertexLayout;
-
-	public:
-
-
-		std::vector<DescriptorSetLayout>& getDescriptorSetLayouts()
-		{
-			return m_descriptorSetLayouts;
-		}
-
-
-
-		VertexLayout& getvertexLayout()
-		{
-			return m_vertexLayout;
-		}
-
+		VkShaderModule vkShaderModule{};
+		VkShaderStageFlagBits vkShaderStageFlagBit{};
 	};
 
 
 
 
+	using VulkanShaderStageList = StackVector<VulkanShaderStage, 10>;
 
-	struct VulkanShader
+	struct VulkanShaderObject
 	{
-		ShaderReflection shaderReflection;
-		VkShaderModule vertexShader = VK_NULL_HANDLE;
-		VkShaderModule fragmentShader = VK_NULL_HANDLE;
-
+		VulkanShaderStageList vulkanShaderStageList{};
+		VkPipelineLayout vkPipelineLayout{};
+		VkShaderStageFlags pushConstantVkShaderStageFlags{};
 	};
 
 
-	class VulkanShaderManager : public IShaderManager
+	class VulkanRenderDevice;
+	class VulkanShaderManager final : public IShaderManager
 	{
 
 	private:
 
-		VulkanContext& m_vulkanContext;
+		VulkanRenderDevice& m_vulkanRenderDevice;
 
-		VulkanShaderCompiler m_vulkanShaderCompiler;
-
-		std::vector<VulkanShader> m_vulkanShaders;
-		std::map<std::string, ShaderHandle> m_shaderNameToVulkanShader;
-
+		static constexpr size_t SPIRV_WORD_SIZE_BYTES{sizeof(uint32_t)};
+		shaderc::Compiler m_spirvCompiler;
+		shaderc::CompileOptions m_compileOptions;
 
 
-		VkShaderModule createVkShaderModule(std::vector<uint32_t>& spirvCode, const ShaderType shaderType);
+		SlotVector<VulkanShaderObject> m_vulkanShaderObjects;
+
+
+		void compileStringToSpirv(const ShaderStageFlagBit shaderStageFlagBit, const std::string& codeString, std::vector<uint32_t>& resultSpirvCode);
+		VkShaderModule createVkShaderModule(const ShaderStageFlags shaderType, std::vector<uint32_t>& spirvCode);
+
+		void reflectPipelineLayout(const ShaderStageFlagBit shaderStageFlagBit, spv_reflect::ShaderModule& spvReflectShaderModule, std::map<uint8_t, std::map<uint16_t, VkDescriptorSetLayoutBinding>>& descriptorBindingMap, ShaderStageFlags& pushConstantShaderStageFlags);
 
 	public:
 
-		VulkanShaderManager(VulkanContext& vulkanContext);
+		VulkanShaderManager(VulkanRenderDevice& vulkanRenderDevice);
 
-		virtual ~VulkanShaderManager() override;
+		~VulkanShaderManager();
 
-
-		virtual const ShaderHandle createShader(ShaderCreateInfo shaderCreateInfo) override;
-		//Getters :
-		ShaderHandle getShaderHandle(const std::string& shaderName);
-
+		const ShaderHandle createShader(const ShaderStageCreateInfoList& shaderStageCreateInfoList) override;
+		void destroyShader(const ShaderHandle shaderHandle) override;
 
 		//Vulkan Specific Methods
-		VulkanShader getVulkanShader(const ShaderHandle& shaderHandle) const;
-		VulkanShader getVulkanShader(const std::string& shaderName) const;
+		const VulkanShaderObject getVulkanShader(const ShaderHandle& shaderHandle) const;
+		//VulkanShader getVulkanShader(const std::string& shaderName) const;
 
 
 	};

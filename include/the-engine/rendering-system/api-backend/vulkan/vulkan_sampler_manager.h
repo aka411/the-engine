@@ -2,21 +2,21 @@
 #include <unordered_map>
 
 #include <volk.h>
+#include <the-engine/rendering-system/types/texture.h>
 
-#include <rendering-system/rhi/i_sampler_manager.h>
+
 
 
 namespace TheEngine::RenderingSystem::VulkanBackend
 {
-    class VulkanContext;
 
-	class VulkanSamplerManager : public ISamplerManager
+    class VulkanRenderDevice;
+	class VulkanSamplerManager
 	{
 
 	private:
 
-        VulkanContext& m_vulkanContext;
-
+        VulkanRenderDevice& m_vulkanRenderDevice;
 
         struct SamplerHasher
         {
@@ -45,16 +45,10 @@ namespace TheEngine::RenderingSystem::VulkanBackend
 
 	public:
 
-        VulkanSamplerManager(VulkanContext& vulkanContext);
+        VulkanSamplerManager(VulkanRenderDevice& vulkanRenderDevice);
+        ~VulkanSamplerManager();
 
-		virtual ~VulkanSamplerManager() override;
-
-
-		virtual const SamplerHandle getOrCreateSampler(const TheEngine::RenderingSystem::SamplerCreateInfo& samplerCreateInfo) override;
-		virtual void destroySampler(const SamplerHandle& samplerHandle) override;
-
-        //Vulkan Specific Methods
-        VkSampler getOrCreateVkSampler(const TheEngine::RenderingSystem::SamplerCreateInfo& samplerCreateInfo);
+        VkSampler getVkSampler(const SamplerCreateInfo& samplerCreateInfo);
 
 	};
 

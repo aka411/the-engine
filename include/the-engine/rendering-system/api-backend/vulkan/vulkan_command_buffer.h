@@ -1,8 +1,8 @@
 #pragma once
 #include <volk.h>
-#include <rendering-system/rhi/i_command_buffer.h>
-#include <rendering-system/api-backend/vulkan/vulkan-only/vulkan_descriptor_set_state.h>
-#include <rendering-system/api-backend/vulkan/vulkan_pipeline_manager.h>
+#include <the-engine/rendering-system/rhi/i_command_buffer.h>
+#include <the-engine/rendering-system/types/texture.h>
+#include <the-engine/rendering-system/api-backend/vulkan/types/pipeline.h>
 
 
 
@@ -10,44 +10,33 @@
 namespace TheEngine::RenderingSystem::VulkanBackend
 {
 
-	class VulkanResourceResolver;
-	class VulkanContext;
 
-	class VulkanCommandBuffer : public ICommandBuffer
+	class VulkanRenderDevice;
+	class VulkanCommandBuffer final : public ICommandBuffer
 	{
 
 	private:
 
-		VulkanContext& m_vulkanContext;
+		VulkanRenderDevice& m_vulkanRenderDevice;
 
-		VkCommandBuffer m_vkCommandBuffer = VK_NULL_HANDLE;
-
-		uint32_t m_vulkanQueueFamilyIndex;
-		VkQueue m_vulkanTargetQueue;
-
+		uint32_t m_vulkanQueueFamilyIndex{ 0 };
+		VkQueue m_vulkanTargetQueue{ VK_NULL_HANDLE };
+		VkCommandBuffer m_vkCommandBuffer{ VK_NULL_HANDLE };
 
 
+		VulkanPipelineObject m_vulkanPipelineObject{};
 
 
 		VulkanCommandBuffer(const VulkanCommandBuffer&) = delete;
 		VulkanCommandBuffer& operator=(const VulkanCommandBuffer&) = delete;
 
-		VulkanResourceResolver& m_vulkanResourceResolver;
-		VulkanDescriptorSetManager& m_vulkanDescriptorSetManager;
-
-		//State Tracking 
-		VulkanPipelineObject  m_vulkanPipelineObject;
-		VulkanDescriptorSetState m_vulkanDescriptorSetState;
-
-
-		void prepareDrawState();
-
 	public:
 
 
-		VulkanCommandBuffer(VulkanContext& vulkanContext, VkCommandBuffer& vkCommandBuffer, uint32_t vulkanQueueFamilyIndex, VkQueue vulkanTargetQueue, VulkanResourceResolver& vulkanResourceResolver, VulkanDescriptorSetManager& vulkanDescriptorSetManager);
+		VulkanCommandBuffer(VulkanRenderDevice& vulkanRenderDevice, VkCommandBuffer vkCommandBuffer, uint32_t vulkanQueueFamilyIndex,
+		VkQueue vulkanTargetQueue);
 
-		virtual ~VulkanCommandBuffer() override;
+		~VulkanCommandBuffer() override;
 
 
 
@@ -56,51 +45,50 @@ namespace TheEngine::RenderingSystem::VulkanBackend
 
 
 
-
-
-
 		// Recording Control
-		virtual void beginCommandBuffer() override;
+		 void beginCommandBuffer() override;
 
-		virtual void beginRendering(const Framebuffer& framebuffer) override;
+		 void beginRendering(const Framebuffer& framebuffer) override;
+		 void endRendering() override;
 
-		virtual void endRendering() override;
-
-		virtual void endCommandBuffer() override;//end Recording
-
+		 void endCommandBuffer() override;//end Recording
 
 
-		virtual void reset() override;
+
+		 void reset() override;
 
 
 		// Pipeline & State
-		virtual void bindPipeline(const PipelineHandle& pipelineHandle) override;
-		virtual void setViewPort(float x, float y, float width, float height) override;
-		virtual void setScissor(const int32_t x, const int32_t y, const uint32_t width, const uint32_t height) override;
+		 void bindPipeline(const PipelineHandle& pipelineHandle) override;
+		 void setViewPort(float x, float y, float width, float height) override;
+		 void setScissor(const int32_t x, const int32_t y, const uint32_t width, const uint32_t height) override;
 
 
 
 		// Resource Binding
-		virtual void bindUniformBuffer(uint32_t set, uint32_t binding, const BufferHandle& bufferHandle, uint64_t offset, uint64_t range) override;
-		virtual void bindStorageBuffer(uint32_t set, uint32_t binding, const BufferHandle& bufferHandle, uint64_t offset, uint64_t range) override;
+		 void bindUniformBuffer(uint32_t set, uint32_t binding, const BufferHandle& bufferHandle, uint64_t offset, uint64_t range) override;
+		 void bindStorageBuffer(uint32_t set, uint32_t binding, const BufferHandle& bufferHandle, uint64_t offset, uint64_t range) override;
 
-		virtual void bindVertexBuffer(int bindingPoint, const BufferHandle& bufferHandle) override;
-		virtual void bindIndexBuffer(const BufferHandle& bufferHandle) override;
+		 void bindVertexBuffer(int bindingPoint, const BufferHandle& bufferHandle) override;
+		 void bindIndexBuffer(const BufferHandle& bufferHandle) override;
 
 
-		virtual void setPushConstants(const void* data, uint32_t size, uint32_t offset = 0) override;
+		 void setPushConstants(const void* data, uint32_t size) override;
 
 
 		// Barriers
-		virtual void insertImageBarrier(const TextureHandle texturehandle, const TextureLayout srcLayout, const TextureLayout dstLayout) override;
+		 void insertImageBarrier(const TextureHandle texturehandle, const TextureLayout srcLayout, const TextureLayout dstLayout) override;
+		 void insertImageBarrierForSwapChainImage(const TextureLayout srcLayout, const TextureLayout dstLayout) override;
 
+		 //Vulkan Method
+		 void insertImageBarrier(VkImage vkImage, VkImageView vkImageView, const TextureLayout srcLayout, const TextureLayout dstLayout);
 
 
 
 
 		//Draw Commands
-		virtual void drawIndexed(uint32_t indexCount, uint32_t firstIndex, int32_t vertexOffset) override;
-		virtual void draw(uint32_t vertexCount, uint32_t firstVertex) override;
+		 void drawIndexed(uint32_t indexCount, uint32_t firstIndex, int32_t vertexOffset) override;
+		 void draw(uint32_t vertexCount, uint32_t firstVertex) override;
 
 
 

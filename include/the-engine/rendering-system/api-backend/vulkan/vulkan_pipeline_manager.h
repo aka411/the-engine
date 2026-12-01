@@ -1,97 +1,87 @@
 #pragma once
-#include <map>
-#include <vector>
-#include <string>
-
+#include <the-engine/rendering-system/rhi/i_pipeline_manager.h>
 #include <volk.h>
-
-#include <rendering-system/rhi/data-structures/gpu_pipeline_data_structures.h>
-#include <rendering-system/rhi/i_pipeline_manager.h>
-#include <rendering-system/engine_handles.h>
-#include <utils/data-structures/my_in_place_vector.h>
-
+#include <the-engine/platform/types/path.h>
+#include <the-engine/rendering-system/api-backend/vulkan/types/pipeline.h>
+#include <the-engine/utils/slot_vector.h>
+#include <map>
 namespace TheEngine::RenderingSystem::VulkanBackend
 {
-	class VulkanContext;
-	class VulkanDescriptorSetManager;
+
+
+	class VulkanRenderDevice;
 	class VulkanShaderManager;
-
-
-
-	class VulkanPipelineObject
+	class VulkanPipelineManager final : public IPipelineManager
 	{
-		public:
-
-		VkPipeline m_vkPipeline = VK_NULL_HANDLE;
-		VkPipelineLayout m_vkPipelineLayout = VK_NULL_HANDLE;
-
-		//std::map<int, VkDescriptorSetLayout> m_vkDescriptorSetLayouts;
-
-		//std::array<VkDescriptorSetLayout, 4> m_vkDescriptorSetLayouts = { VK_NULL_HANDLE ,VK_NULL_HANDLE ,VK_NULL_HANDLE ,VK_NULL_HANDLE };
-		MyInPlaceVector<VkDescriptorSetLayout, 4> m_vkDescriptorSetLayouts;
-
-
-		VkShaderStageFlags m_pushConstantStages;
-		static constexpr uint32_t MAX_PUSH_CONSTANT_SIZE = 128;
-
-
-
-	};
-
-
-
-
-
-
-	class VulkanPipelineManager : public IPipelineManager
-	{
-
 	private:
 
-		VulkanContext& m_vulkanContext;
-
-		VulkanDescriptorSetManager& m_vulkanDescriptorSetManager;
+		VulkanRenderDevice& m_vulkanRenderDevice;
 		VulkanShaderManager& m_vulkanShaderManager;
- 
+
+		SlotVector<VulkanPipelineObject> m_vulkanPipelineObjects;
+
+
+		//VkPipelineLayout createVkPipelineLayout(const VkPipelineLayoutCreateInfo& vkPipelineLayoutCreateInfo);
+
+
+
+		struct VulkanPipelineStateObjectCreateInfo
+		{
+			//TODO : add missing one or two states also
+
+			StackVector<VkPipelineShaderStageCreateInfo, 20> shaderStages;//Inline It limit to 20
+
+			StackVector<VkVertexInputBindingDescription, 16> vertexBindings;//Inline it limit it to 16
+			StackVector<VkVertexInputAttributeDescription, 32> vertexAttributes;//Inline larger than 16, 16x
+
+			StackVector<VkFormat, 9> colorFormats;//Inline 8 or 9
+			StackVector<VkPipelineColorBlendAttachmentState, 9> blendAttachments;//Inline it 8 or 9
+			StackVector<VkDynamicState, 5> dynamicStates;//Inline
+
+		/////////
+		// Before creating Pipeline Handle we create the VkPipelineLayout
+			//Layout
+			StackVector<VkDescriptorSetLayout, 4> vkDescriptorSetLayouts;
+
+			StackVector < VkDescriptorSetLayoutCreateInfo ,4> vkDescriptorSetLayoutCreateInfos;///uses above vkDescriptorSetLayouts
+			VkPushConstantRange vkPushConstantRange{};
+
+			VkPipelineLayoutCreateInfo vkPipelineLayoutCreateInfo{};
+		/////////
+
+			//CreateInfos
+			VkPipelineRenderingCreateInfo vkPipelineRenderingCreateInfo{};
+
+			VkPipelineVertexInputStateCreateInfo vkPipelineVertexInputStateCreateInfo{};
+			VkPipelineInputAssemblyStateCreateInfo vkPipelineInputAssemblyStateCreateInfo{};
+			VkPipelineTessellationStateCreateInfo vkPipelineTessellationStateCreateInfo{};
+			VkPipelineViewportStateCreateInfo vkPipelineViewportStateCreateInfo{};
+			VkPipelineRasterizationStateCreateInfo vkPipelineRasterizationStateCreateInfo{};
+			VkPipelineMultisampleStateCreateInfo vkPipelineMultisampleStateCreateInfo{};
+			VkPipelineDepthStencilStateCreateInfo vkPipelineDepthStencilStateCreateInfo{};
+			VkPipelineColorBlendStateCreateInfo vkPipelineColorBlendStateCreateInfo{};
+			VkPipelineDynamicStateCreateInfo vkPipelineDynamicStateCreateInfo{};
+
+		};
+		void fillVkPipelineShaderStageCreateInfo(const PipelineStateObjectCreateInfo& src,VulkanPipelineStateObjectCreateInfo& dest);
 		
+		void  fillVkVertexInputBindingDescriptionAndVkVertexInputAttributeDescription(const PipelineStateObjectCreateInfo& src,VulkanPipelineStateObjectCreateInfo& dest);
+		
+		void fillVkColorAttachmentFormatAndBlendState(const PipelineStateObjectCreateInfo& src,VulkanPipelineStateObjectCreateInfo& dest);
+		void fillVkDynamicState(const PipelineStateObjectCreateInfo& src,VulkanPipelineStateObjectCreateInfo& dest);
 
-		std::vector<VulkanPipelineObject> m_vulkanPipelineObjects;
-		std::map<std::string, PipelineHandle> m_stringNameToPipelineHandle;
+		void fillVkPipelineStates(const PipelineStateObjectCreateInfo& src, VulkanPipelineStateObjectCreateInfo& dest);
+		//void fillVkPipelineLayout(const PipelineStateObjectCreateInfo& src, const PipelineLayout& pipelineLayout, VulkanPipelineStateObjectCreateInfo& dest);
 
-
-
-		VkPipeline createVkPipeline(VkGraphicsPipelineCreateInfo& vkGraphicsPipelineCreateInfo);
-
-		//VkGraphicsPipelineCreateInfo getVkGraphicsPipelineCreateInfo(const PipelineStateCreateInfo& pipelineStateCreateInfo);
-
-		PipelineHandle storeVulkanPipelineObject(VkPipeline vkPipeline, VkPipelineLayout vkPipelineLayout, std::span<VkDescriptorSetLayout> vkDescriptorSetLayouts);
 
 	public:
 
-		VulkanPipelineManager(VulkanContext& vulkanContext, VulkanDescriptorSetManager& vulkanDescriptorSetManager, VulkanShaderManager& vulkanShaderManager);
-
-		virtual ~VulkanPipelineManager() override;
+		VulkanPipelineManager(VulkanRenderDevice& vulkanRenderDevice);
 
 
-		virtual const PipelineHandle createPipeline(const std::string& name, const PipelineStateCreateInfo& pipelineStateCreateInfo) override;
-		virtual void destroyPipeline(const PipelineHandle& pipelineHandle) override;
-
-		//GETTERS
-
-		virtual const PipelineHandle getPipelineHandle(const std::string& pipelineName) const override;
+		PipelineHandle createPipeline(const PipelineStateObjectCreateInfo& pipelineStateObjectCreateInfo) override;
 		
-
-		//Vulkan Specific Methods
-
-		VkPipelineLayout createVkPipelineLayout(VkPipelineLayoutCreateInfo& VkPipelineLayoutCreateInfo);
-		const PipelineHandle createVulkanPipelineObject(const std::string& pipelineName, const VkGraphicsPipelineCreateInfo& vkGraphicsPipelineCreateInfo, const VkPipelineLayout vkPipelineLayout, const std::span<VkDescriptorSetLayout> vkDescriptorSetLayouts);
-		//const PipelineHandle storeVulkanPipelineObject(const std::string& pipelineName, VkPipeline vkPipeline);
-
-		VulkanPipelineObject getVulkanPipelineObject(const std::string& pipelineName) const;
-		VulkanPipelineObject getVulkanPipelineObject(const PipelineHandle& pipelineHandle) const;
+		VulkanPipelineObject getVulkanPipelineObject(const PipelineHandle pipelineHandle);
 	};
-
-
-
 
 }

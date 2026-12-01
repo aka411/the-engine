@@ -1,43 +1,47 @@
 #pragma once
-#include <vector>
+#include <the-engine/rendering-system/rhi/i_buffer_manager.h>
 
-#include <rendering-system/rhi/i_buffer_manager.h>
-#include <rendering-system/rhi/data-structures/gpu_buffer_data_types.h>
+
 #include <volk.h>
 #include <vk_mem_alloc.h>
+#include <the-engine/utils/slot_vector.h>
+#include <the-engine/rendering-system/types/buffer.h>
+
 
 namespace TheEngine::RenderingSystem::VulkanBackend
 {
 	class VulkanRenderDevice;
 	
 
-	struct VulkanBufferInfo
+	struct VulkanBuffer
 	{
-		VkBuffer vkBuffer = VK_NULL_HANDLE;
-		VmaAllocation vmaAllocation = nullptr;
+		VkBuffer vkBuffer{ VK_NULL_HANDLE };
+		VmaAllocation vmaAllocation{ nullptr };
+		BufferCreateInfo bufferCreateInfo{};
 
+		void* ptr{ nullptr };
+		bool isMapped{ false };
 	};
 
 
-	class VulkanBufferManager : public IBufferManager
+	class VulkanBufferManager final : public IBufferManager
 	{
 
 	private :
+		VulkanRenderDevice& m_vulkanRenderDevice;
 
-		std::vector<VulkanBufferInfo> m_vulkanBuffers;
-
-		VmaAllocator& m_vmaAllocator;
-
+		SlotVector<VulkanBuffer> m_vulkanBuffers;
+	
 	public :
 	
-		VulkanBufferManager(VmaAllocator& vmaAllocator);
+		VulkanBufferManager(VulkanRenderDevice& vulkanRenderDevice);
 		~VulkanBufferManager();
 
-		virtual const BufferHandle createBuffer(const BufferCreateInfo& bufferCreateInfo) override;
+		const BufferHandle createBuffer(const BufferCreateInfo& bufferCreateInfo) override;
 
-		const VulkanBufferInfo getVulkanBufferInfo(const BufferHandle& bufferHandle) const;
+		const VulkanBuffer getVulkanBuffer(const BufferHandle& bufferHandle) const;
 
-		virtual void destroyBuffer(const BufferHandle& bufferHandle) override;
+		void destroyBuffer(const BufferHandle& bufferHandle) override;
 
 	};
 
