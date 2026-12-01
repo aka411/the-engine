@@ -1,4 +1,5 @@
 #pragma once
+#include <the-engine/core/engine_core_data_types.h>
 
 namespace TheEngine
 {
@@ -25,6 +26,7 @@ namespace TheEngine
 			m_engine = &engine;
 		};
 
+		//Below Calls will be called only after Initialy Renderdevice is ready
 		virtual void onEvent(const EngineEvent& event) = 0;
 		virtual void onUpdate(const float dt) = 0;
 		virtual void onShutDown() = 0;

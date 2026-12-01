@@ -1,127 +1,95 @@
-#include <core/engine.h>
-#include <rendering-system/rhi/i_render_device.h>
-#include <core/application.h>
+#include <the-engine/core/engine.h>
+#include <the-engine/core/application.h>
+#include <the-engine/platform/i_platform.h>
+
+
+
+#ifdef PLATFORM_PC
+
+#include <the-engine/platform/backend/desktop/desktop_platform.h>
+
+#elif PLATFORM_ANDROID
+
+#include <the-engine/platform/backend/android/android_platform.h>
+
+#elif PLATFORM_TEST
+//Do nothing
+#else
+#error("No Platform")
+#endif
+
 
 namespace TheEngine
 {
 
-
-
-	void Engine::initializeMaterials()
+	void Engine::onWindowCreate(const WindowExtent& windowExtent)
 	{
-		auto& textureSystem = m_assetSystem.getTextureSystem();
-
-
-		TheEngine::RenderingSystem::TextureHandle defaultWhite = textureSystem.createDefaultTexture(255, 255, 255, 255); // Albedo, Occlusion, Metallic/Rough
-		TheEngine::RenderingSystem::TextureHandle defaultBlack = textureSystem.createDefaultTexture(0, 0, 0, 255);       // Emissive
-		TheEngine::RenderingSystem::TextureHandle defaultNormal = textureSystem.createDefaultTexture(128, 128, 255, 255); // Normal Map (0.5, 0.5, 1.0)
-
-
-		TheEngine::AssetSystem::PBRMRCreateInfo defaultMaterialCreateInfo;
-
-		
-		// Pure white base, no emissive
-		defaultMaterialCreateInfo.baseColorFactor = glm::vec4(1.0f, 1.0f, 1.0f, 1.0f);
-		defaultMaterialCreateInfo.emissiveFactor = glm::vec3(0.0f, 0.0f, 0.0f);
-
-	
-		defaultMaterialCreateInfo.metallicFactor = 0.0f;
-		defaultMaterialCreateInfo.roughnessFactor = 0.5f;
-
-
-
-
-		// Albedo, Occlusion, and Metal-Rough all use the White 1x1 texture
-		defaultMaterialCreateInfo.albedoTextureHandle = defaultWhite;
-		defaultMaterialCreateInfo.occlusionTextureHandle = defaultWhite;
-		defaultMaterialCreateInfo.metallicRoughnessTextureHandle = defaultWhite;
-
-		// Normal uses the Flat (0.5, 0.5, 1.0) texture
-		defaultMaterialCreateInfo.normalTextureHandle = defaultNormal;
-
-	
-		defaultMaterialCreateInfo.emissiveTextureHandle = defaultBlack;
-
-	
-
-		 m_assetSystem.
-			 getMaterialSystem().createDefaultInternalPBRMaterial(defaultMaterialCreateInfo);
-
+		m_renderingSystem.onWindowCreate(windowExtent);
 	}
 
-	void Engine::engineShutDown(const EngineEvent& event)
+	void Engine::onWindowResize(const WindowExtent& windowExtent)
 	{
-		m_engineRunning = false;
+		m_renderingSystem.onWindowResize(windowExtent);
+	}
+
+	void Engine::onWindowDestroy()
+	{
+		m_renderingSystem.onWindowDestroy();
+	}
+
+
+	std::unique_ptr<TheEngine::Platform::IPlatform> Engine::createPlatform(const EngineConfiguration& engineConfiguration)
+	{
+
+		std::unique_ptr<TheEngine::Platform::IPlatform> platform;
+#ifdef PLATFORM_PC
+
+
+		platform = std::make_unique<TheEngine::Platform::DesktopPlatform>(engineConfiguration, *this);
+
+
+#elif PLATFORM_ANDROID
+
+		platform = std::make_unique<TheEngine::Platform::AndroidPlatform>(*this);
+
+#elif PLATFORM_TEST
+		//Do nothing
+#else
+#error("No Platform")
+#endif
+
+		return std::move(platform);//can this be NROV ed?
 	}
 
 
 	Engine::Engine(const EngineConfiguration& engineConfiguration) :
-		m_platform(engineConfiguration),
-		
-		m_renderingSystem(m_platform.getWindowSystem().getRenderDevice(), m_platform.getFileSystem(),m_platform.getWindowSystem().getWindowExtent()),
-		m_assetSystem(m_platform, m_renderingSystem.getGPUResourceSystem()),// currently uses fileSystem
-		m_audioSystem(m_platform.getFileSystem())
+		m_platform(std::move(createPlatform(engineConfiguration))),
+		m_renderingSystem(m_platform->getRenderDevice(), *m_platform),
+		m_audioSystem(*m_platform)
 	{
 
-		initializeMaterials();
-	
-		m_renderingSystem.registerOnEventBus(m_eventBus);
 
-		m_eventBusConnection = m_eventBus.subscribe(EngineEventType::WINDOW_CLOSE, [this](const EngineEvent& event)
-			{
-				this->engineShutDown(event);
-			});
-
-		WindowExtent windowExtent = m_platform.getWindowSystem().getWindowExtent();
-		//m_renderingSystem.(windowExtent);
-		EngineEvent event;
-		event.engineEventType = EngineEventType::WINDOW_RESIZE;
-		event.windowResizeEvent.extend = windowExtent;
-		m_eventBus.publish(event);
-
-		m_engineRunning = true;
+		m_isEngineRunning = true;
 	}
 
 	void Engine::run(Application& app)
 	{
-		EngineEvent event;
-		while (m_platform.getInputSystem().pollEvent(event))
+		EngineEvent event{};
+
+		while (m_platform->pollEvent(event))
 		{
-			m_eventBus.publish(event);
 			app.onEvent(event);
 		}
-
 	}
 
-
-	Engine::~Engine()
+	TheEngine::Platform::IPlatform& Engine::getPlatform()
 	{
-
+		return *m_platform;
 	}
-
-
-
-
-	TheEngine::Platform::Platform& Engine::getPlatform()
-	{
-		return m_platform;
-
-	}
-
-
 
 	TheEngine::RenderingSystem::RenderingSystem& Engine::getRenderingSystem()
 	{
 		return m_renderingSystem;
-
-	}
-
-
-	TheEngine::AssetSystem::AssetSystem& Engine::getAssetSystem()
-	{
-
-		return m_assetSystem;
-
 	}
 
 	TheEngine::AudioSystem::AudioSystem& Engine::getAudioSystem()
@@ -129,9 +97,8 @@ namespace TheEngine
 		return m_audioSystem;
 	}
 
-
 	bool Engine::isEngineRunning() const
 	{
-		return m_engineRunning;
+		return m_isEngineRunning;
 	}
 }
