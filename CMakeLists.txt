@@ -22,8 +22,8 @@ include(FetchContent)
 function(the_engine_get_the_engine_library TheEngineOut)
 
 
-    if(TARGET TheEngine)
-        set(${TheEngineOut} TheEngine PARENT_SCOPE)
+    if(TARGET "TheEngine")
+        set(${TheEngineOut} "TheEngine" PARENT_SCOPE)
         return()
     endif()
 
@@ -79,7 +79,7 @@ function(the_engine_get_the_engine_library TheEngineOut)
       #OpenGLDeps
     )
 
-    set(${TheEngineOut} ${TheEngine} PARENT_SCOPE)
+    set(${TheEngineOut} "TheEngine" PARENT_SCOPE)
 
 endfunction()
 
