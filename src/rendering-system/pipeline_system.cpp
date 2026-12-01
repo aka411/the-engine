@@ -1,74 +1,71 @@
-#include <rendering-system/pipeline_system.h>
-#include <platform/file-system/file_system.h>
-#include <nlohmann/json.hpp>
-#include <rendering-system/pipeline_json_loader.h>
-#include <rendering-system/rhi/i_render_device.h>
-#include <rendering-system/rhi/i_pipeline_manager.h>
+#include <the-engine/rendering-system/pipeline_system.h>
+#include <the-engine/platform/i_file_system.h>
+#include <the-engine/rendering-system/rhi/i_pipeline_manager.h>
+#include <the-engine/rendering-system/rhi/i_shader_manager.h>
+#include <the-engine/rendering-system/pipeline-loader/pipeline_state_loader.h>
+#include <the-engine/rendering-system/pipeline-loader/vertex_layout_loader.h>
+#include <the-engine/rendering-system/pipeline-loader/render_output_loader.h>
+
+#include <string_view>
+
 namespace TheEngine::RenderingSystem
 {
 
 
 
-	PipelineStateConfig PipelineSystem::getPipelineStateConfigFromJson(const std::byte* byteData, const size_t size)
+	PipelineSystem::PipelineSystem(IPipelineManager& pipelineManager, IShaderManager& shaderManager, TheEngine::Platform::IFileSystem& fileSystem) :
+		m_pipelineManager(pipelineManager),
+		m_shaderManager(shaderManager),
+		m_fileSystem(fileSystem)
 	{
 
+	}
 
-		//auto json = nlohmann::json::parse(
-		//	reinterpret_cast<const uint8_t*>(byteData),
-		//	reinterpret_cast<const uint8_t*>(byteData + size));
-		auto json = nlohmann::json::parse(
-			reinterpret_cast<const char*>(byteData),
-			reinterpret_cast<const char*>(byteData + size)
-		);
+	ShaderHandle PipelineSystem::createShaderFromFile(const ShaderPaths& shaderPaths)
+	{
+		ShaderStageCreateInfoList shaderStageCreateInfoList{};
+		for (const auto& shaderPath : shaderPaths)
+		{
+			
+			const auto file = m_fileSystem.open(shaderPath.path);
 
-
-		PipelineStateConfig pipelineStateConfig;
-
-		from_json(json, pipelineStateConfig);
+			ShaderStageCreateInfo shaderStageCreateInfo{};
+			shaderStageCreateInfo.shaderStageFlagBit = shaderPath.shaderStageFlagBit;
+			shaderStageCreateInfo.codeString = std::string(reinterpret_cast<const char*>(file.data()), file.size());
 	
-	
+			shaderStageCreateInfoList.pushBack(shaderStageCreateInfo);
+		}
 
-
-		return pipelineStateConfig;
+		return m_shaderManager.createShader(shaderStageCreateInfoList);
 	}
 
 
-
-
-
-
-
-
-	PipelineSystem::PipelineSystem(IRenderDevice& renderDevice, TheEngine::Platform::FileSystem& fileSystem, ShaderSystem& shaderSystem):
-	    m_renderDevice(renderDevice),
-	    m_fileSystem(fileSystem),
-		m_shaderSystem(shaderSystem)
+	PipelineStateConfiguration PipelineSystem::loadPipelineConfigFromFile(const TheEngine::Platform::Path& pipelineStateConfigurationPath)
 	{
 
+		auto file = m_fileSystem.open(pipelineStateConfigurationPath);
+
+		//Android NDK cant seem to convert std::byte to char*
+		std::string_view jsonView(reinterpret_cast<const char*>(file.begin()), file.size());
+		auto json = nlohmann::json::parse(jsonView);
+
+
+		PipelineStateConfiguration pipelineStateConfiguration{};
+
+		from_json(json, pipelineStateConfiguration);
+
+		return pipelineStateConfiguration;
 	}
-
-	PipelineStateConfig PipelineSystem::loadPipelineConfigFromFile(const TheEngine::Platform::Path& configPath)
-	{
-		auto file = m_fileSystem.open(configPath);
-
-		return getPipelineStateConfigFromJson(file.data(), file.size());
-	}
-
 
 	VertexLayout PipelineSystem::loadVertexLayoutFromFile(const TheEngine::Platform::Path& vertexLayoutPath)
 	{
+		const auto file = m_fileSystem.open(vertexLayoutPath);
 
-		auto file = m_fileSystem.open(vertexLayoutPath);
+		//Android NDK cant seem to convert std::byte to char*
+		std::string_view jsonView(reinterpret_cast<const char*>(file.begin()), file.size());
+		auto json = nlohmann::json::parse(jsonView);
 
-		//auto json = nlohmann::json::parse(
-		//	reinterpret_cast<const uint8_t*>(file.begin()),
-		//	reinterpret_cast<const uint8_t*>(file.end()));
-		auto json = nlohmann::json::parse(
-			reinterpret_cast<const char*>(file.begin()),
-			reinterpret_cast<const char*>(file.end())
-		);
-
-		VertexLayout vertexLayout;
+		VertexLayout vertexLayout{};
 
 		from_json(json, vertexLayout);
 
@@ -76,45 +73,35 @@ namespace TheEngine::RenderingSystem
 		return vertexLayout;
 	}
 
-
-
-
-
 	RenderOutputConfiguration PipelineSystem::loadRenderOutputConfigurationFromFile(const TheEngine::Platform::Path& renderOutputConfigurationPath)
 	{
 
+		const auto file = m_fileSystem.open(renderOutputConfigurationPath);
 
-		auto file = m_fileSystem.open(renderOutputConfigurationPath);
+		std::string_view jsonView(reinterpret_cast<const char*>(file.begin()), file.size());
+		auto json = nlohmann::json::parse(jsonView);
 
-		/*
-		auto json = nlohmann::json::parse(
-			reinterpret_cast<const uint8_t*>(file.begin()),
-			reinterpret_cast<const uint8_t*>(file.end()));
-*/
-		auto json = nlohmann::json::parse(
-			reinterpret_cast<const char*>(file.begin()),
-			reinterpret_cast<const char*>(file.end())
-		);
-
-		RenderOutputConfiguration renderOutputConfiguration;
+		RenderOutputConfiguration renderOutputConfiguration{};
 
 		from_json(json, renderOutputConfiguration);
 
-
 		return renderOutputConfiguration;
-
-
 	}
 
-	PipelineHandle PipelineSystem::buildPipeline(const PipelineBuilder& pipelineBuilder)
+	PipelineHandle PipelineSystem::buildPipeline(const PipelineCreateHelper& pipelineCreateHelper)
 	{
-		return m_renderDevice.getPipelineManager().createPipeline(pipelineBuilder.getPipelineName(), pipelineBuilder.getPipelineStateCreateInfo());
+		PipelineStateObjectCreateInfo pipelineStateObjectCreateInfo{};
+		pipelineStateObjectCreateInfo.shaderHandle = createShaderFromFile(pipelineCreateHelper.m_shaderPaths);
+		pipelineStateObjectCreateInfo.vertexLayout = loadVertexLayoutFromFile(pipelineCreateHelper.m_vertexLayoutPath);
+		pipelineStateObjectCreateInfo.renderOutputConfiguration = loadRenderOutputConfigurationFromFile(pipelineCreateHelper.m_renderOutputConfigurationPath);
+		pipelineStateObjectCreateInfo.pipelineStateConfiguration = loadPipelineConfigFromFile(pipelineCreateHelper.m_pipelineStateConfigurationPath);
+		
+		return buildPipeline(pipelineStateObjectCreateInfo);
 	}
 
-	PipelineHandle PipelineSystem::getPipelineHandle(const std::string& name) const
+	PipelineHandle PipelineSystem::buildPipeline(const PipelineStateObjectCreateInfo& pipelineStateObjectCreateInfo)
 	{
-		return m_renderDevice.getPipelineManager().getPipelineHandle(name);
+		return m_pipelineManager.createPipeline(pipelineStateObjectCreateInfo);
 	}
-
 
 }

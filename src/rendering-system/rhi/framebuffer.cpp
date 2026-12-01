@@ -1,179 +1,202 @@
-#include <rendering-system/rhi/framebuffer.h>
-#include <algorithm> 
+#include <the-engine/rendering-system/rhi/framebuffer.h>
 
 namespace TheEngine::RenderingSystem
 {
 
-    Framebuffer::Framebuffer(const uint32_t width, const uint32_t height) :
-        m_width(width),
-        m_height(height),
+	Framebuffer::Framebuffer(const uint32_t width, const uint32_t height):
+		m_width(width),
+		m_height(height)
+	{
 
-        m_currentColorAttachmentIndex(0),
-        m_hasDepth(false),
-        m_hasStencil(false),
-        m_isCombinedDS(false)
-    {
-   
+	}
 
-    }
 
-    unsigned int Framebuffer::getWidth() const
-    {
-        return m_width; 
-    }
+	void Framebuffer::addColorAttachment(
+		const TextureHandle textureHandle,
+		const glm::vec4& colorClearValue,
+		const AttachmentOperations attachmentOps)
+	{
 
-    unsigned int Framebuffer::getHeight() const
-    { 
-        return m_height;
-    }
+		assert(m_isMSAA == false && "All targets need to be multisampled");
 
-    // Standard Non-MSAA approach
-    void Framebuffer::addColorAttachment(const uint32_t location, const TextureHandle swapchainImage, const glm::vec4& colorClearValue, const AttachmentOps ops)
-    {
-        RenderAttachmentInfo info{};
-        info.image = swapchainImage;            
-        info.resolveImage;     
-        info.imageAttachmentOps = ops;          
-        info.clearValue.colour = colorClearValue;
-        info.resolveMode = AttachmentResolveMode::NONE;
+		RenderAttachmentInfo renderAttachmentInfo{};
+		renderAttachmentInfo.textureHandle = textureHandle;
+		renderAttachmentInfo.attachmentOperations = attachmentOps;
+		renderAttachmentInfo.clearValue.colour = colorClearValue;
 
-        m_colourAttachments[location] = info;
-        m_currentColorAttachmentIndex = std::max<uint32_t>(m_currentColorAttachmentIndex, location + 1);
-    }
+		m_renderAttachmentInfos.pushBack(renderAttachmentInfo);
+	}
 
-    // MSAA approach
-    void Framebuffer::addMultisampledColorTarget(uint32_t location, TextureHandle msaaBuffer, TextureHandle finalResult, const glm::vec4& colorClearValue)
-    {
-        RenderAttachmentInfo info{};
-        info.image = msaaBuffer;                // GPU draws here (4x)
-        info.resolveImage = finalResult;        // GPU resolves to here (1x Swapchain)
 
-        info.clearValue.colour = colorClearValue;
+	void Framebuffer::setColorAttachmentAsSwapchain(
+		const glm::vec4& colorClearValue,
+		const AttachmentOperations attachmentOps)
+	{
 
-        info.imageAttachmentOps = { AttachmentLoadOp::CLEAR, AttachmentStoreOp::DONT_CARE };
+		assert(m_isMSAA == false && "All targets need to be multisampled");
 
-        
-        info.resolveImageAttachmentOps = { AttachmentLoadOp::DONT_CARE, AttachmentStoreOp::STORE };
+		RenderAttachmentInfo renderAttachmentInfo{};
+		renderAttachmentInfo.isSwapchain = true;
+		renderAttachmentInfo.attachmentOperations = attachmentOps;
+		renderAttachmentInfo.clearValue.colour = colorClearValue;
 
-        info.resolveMode = AttachmentResolveMode::AVERAGE;
+		m_renderAttachmentInfos.pushBack(renderAttachmentInfo);
+	}
 
-        m_colourAttachments[location] = info;
-        m_currentColorAttachmentIndex = std::max<uint32_t>(m_currentColorAttachmentIndex, location + 1);
-        m_isMSAA = true;
-    }
+
+	void Framebuffer::addMultisampledColorTarget(
+		const TextureHandle msaaBuffer,
+		const TextureHandle resultTargetBuffer,
+		const glm::vec4& colorClearValue)
+	{
+		m_isMSAA = true;
+
+
+		RenderAttachmentInfo renderAttachmentInfo{};
+		renderAttachmentInfo.textureHandle = msaaBuffer;
+		renderAttachmentInfo.clearValue.colour = colorClearValue;
+		renderAttachmentInfo.attachmentOperations = { AttachmentLoadOp::CLEAR, AttachmentStoreOp::DONT_CARE };
+
+		m_renderAttachmentInfos.pushBack(renderAttachmentInfo);
 
 
 
+		ResolveRenderAttachmentInfo resolveRenderAttachmentInfo{};
+		resolveRenderAttachmentInfo.renderAttachmentInfo.textureHandle = resultTargetBuffer;
+		resolveRenderAttachmentInfo.renderAttachmentInfo.attachmentOperations = { AttachmentLoadOp::DONT_CARE, AttachmentStoreOp::STORE };
+		resolveRenderAttachmentInfo.attachmentResolveMode = AttachmentResolveMode::AVERAGE;
+
+		m_resolveRenderAttachmentInfos.pushBack(resolveRenderAttachmentInfo);
+
+	}
+
+	void Framebuffer::addMultisampledColorTargetAsSwapchain(
+		const TextureHandle msaaBuffer,
+		const glm::vec4& colorClearValue)
+	{
+		m_isMSAA = true;
+
+		RenderAttachmentInfo renderAttachmentInfo{};
+		renderAttachmentInfo.textureHandle = msaaBuffer;
+		renderAttachmentInfo.clearValue.colour = colorClearValue;
+		renderAttachmentInfo.attachmentOperations = { AttachmentLoadOp::CLEAR, AttachmentStoreOp::DONT_CARE };
+
+		m_renderAttachmentInfos.pushBack(renderAttachmentInfo);
+
+		ResolveRenderAttachmentInfo resolveRenderAttachmentInfo{};
+		resolveRenderAttachmentInfo.renderAttachmentInfo.isSwapchain = true;
+		resolveRenderAttachmentInfo.renderAttachmentInfo.attachmentOperations = { AttachmentLoadOp::DONT_CARE, AttachmentStoreOp::STORE };
+		resolveRenderAttachmentInfo.attachmentResolveMode = AttachmentResolveMode::AVERAGE;
+
+		m_resolveRenderAttachmentInfos.pushBack(resolveRenderAttachmentInfo);
+	}
 
 
-    void Framebuffer::addDepthAttachment(const TextureHandle textureHandle,
-        const float depthClearValue,
-        const AttachmentOps attachmentOps)
-    {
-        m_hasDepth = true;
-        m_isCombinedDS = false; // Reset combined flag as this is a specific depth call
+	void Framebuffer::addDepthAttachment(
+		const TextureHandle textureHandle,
+		const float depthClearValue,
+		const AttachmentOperations attachmentOps)
+	{
+		m_hasDepth = true;
+		m_isCombinedDS = false;
 
-        m_depthAttachment.image = textureHandle;
-        m_depthAttachment.imageAttachmentOps.load = attachmentOps.load;
-        m_depthAttachment.imageAttachmentOps.store = attachmentOps.store;
-        m_depthAttachment.clearValue.depthStencil.depth = depthClearValue;
-    }
+		m_depthAttachment.textureHandle = textureHandle;
+		m_depthAttachment.attachmentOperations = attachmentOps;
+		m_depthAttachment.clearValue.depthStencil.depth = depthClearValue;
+	}
 
-    void Framebuffer::addStencilAttachment(const TextureHandle textureHandle,
-        const uint32_t stencilClearValue,
-        const AttachmentOps attachmentOps)
-    {
-        //NOTE : STENCIL BUFFER SHOULD NOT BE STANDALONE
-        m_hasStencil = true;
-        m_isCombinedDS = false; 
+	
+	void Framebuffer::addStencilAttachment(
+		const TextureHandle textureHandle,
+		const uint32_t stencilClearValue,
+		const AttachmentOperations attachmentOps)
+	{
+		m_hasStencil = true;
+		m_isCombinedDS = false;
 
-        m_stencilAttachment.image = textureHandle;
-        m_stencilAttachment.imageAttachmentOps.load = attachmentOps.load;
-        m_stencilAttachment.imageAttachmentOps.store = attachmentOps.store;
-        m_stencilAttachment.clearValue.depthStencil.stencil = stencilClearValue;
-    }
+		m_stencilAttachment.textureHandle = textureHandle;
+		m_stencilAttachment.attachmentOperations = attachmentOps;
+		m_stencilAttachment.clearValue.depthStencil.stencil = stencilClearValue;
 
-    void Framebuffer::setCombinedDepthStencil(const TextureHandle textureHandle,
-        float depthClearValue,
-        uint32_t stencilClearValue,
-        const AttachmentOps depthAttachmentOps,
-        const AttachmentOps stencilAttachmentOps)
-    {
+	}
+	
 
-    
-        m_hasDepth = true;
-        m_hasStencil = true;
-        m_isCombinedDS = true;
-
-
-        m_depthAttachment.image = textureHandle;
-        m_depthAttachment.imageAttachmentOps.load = depthAttachmentOps.load;
-        m_depthAttachment.imageAttachmentOps.store = depthAttachmentOps.store;
-        m_depthAttachment.clearValue.depthStencil.depth = depthClearValue;
-
-        m_stencilAttachment.image = textureHandle;
-        m_stencilAttachment.imageAttachmentOps.load = stencilAttachmentOps.load;
-        m_stencilAttachment.imageAttachmentOps.store = stencilAttachmentOps.store;
-        m_stencilAttachment.clearValue.depthStencil.stencil = stencilClearValue;
+	void Framebuffer::setCombinedDepthStencil(
+		const TextureHandle textureHandle,
+		float depthClearValue,
+		const uint32_t stencilClearValue,
+		const AttachmentOperations depthAttachmentOps,
+		const AttachmentOperations stencilAttachmentOps
+	)
+	{
+		m_hasDepth = true;
+		m_hasStencil = true;
+		m_isCombinedDS = true;
 
 
-    }
+		m_depthAttachment.textureHandle = textureHandle;
+		m_depthAttachment.attachmentOperations= depthAttachmentOps;
 
-    void Framebuffer::addMultisampledDepthTargetTransient(
-        const TextureHandle msaaDepthBuffer,
-        float depthClearValue,
-        const AttachmentOps depthOps,
-        AttachmentResolveMode resolveMode)
-    {
+		m_depthAttachment.clearValue.depthStencil.depth = depthClearValue;
 
+		m_stencilAttachment.textureHandle = textureHandle;
+		m_stencilAttachment.attachmentOperations = stencilAttachmentOps;
+		m_stencilAttachment.clearValue.depthStencil.stencil = stencilClearValue;
 
-        // Configure Depth
-        m_depthAttachment.image = msaaDepthBuffer;
-       // m_depthAttachment.resolveImage;
-        m_depthAttachment.imageAttachmentOps = depthOps;
-        m_depthAttachment.clearValue.depthStencil.depth = depthClearValue;
-        m_depthAttachment.resolveMode = resolveMode;
+	}
 
-
-        m_hasDepth = true;
-        m_hasStencil = false;
-        m_isCombinedDS = false;
-
-        m_isMSAA = true;
-
-
-
-    }
+	void Framebuffer::addMultisampledDepthTargetTransient(
+		const TextureHandle msaaDepthBuffer,
+		float depthClearValue,
+		const AttachmentOperations depthOps,
+		AttachmentResolveMode resolveMode)
+	{
+		m_isMSAA = true;
+		m_depthAttachment.textureHandle = msaaDepthBuffer;
+		// m_depthAttachment.resolveImage;
+		m_depthAttachment.attachmentOperations = depthOps;
+		m_depthAttachment.clearValue.depthStencil.depth = depthClearValue;
+		//m_depthAttachment. = resolveMode;
 
 
-    void Framebuffer::addMultisampledDepthStencilTargetTransient(
-        const TextureHandle msaaDepthBuffer,
-        float depthClearValue,
-        uint32_t stencilClearValue,
-        const AttachmentOps depthOps,
-        const AttachmentOps stencilOps,
-        AttachmentResolveMode resolveMode)
-    {
-        
-        m_depthAttachment.image = msaaDepthBuffer;
-        //m_depthAttachment.resolveImage;
-        m_depthAttachment.imageAttachmentOps = depthOps;
-        m_depthAttachment.clearValue.depthStencil.depth = depthClearValue;
-        m_depthAttachment.resolveMode = resolveMode;
+		m_hasDepth = true;
+		m_hasStencil = false;
+		m_isCombinedDS = false;
 
-        
-        m_stencilAttachment.image = msaaDepthBuffer;
-        m_stencilAttachment.imageAttachmentOps = stencilOps;
-        m_stencilAttachment.clearValue.depthStencil.stencil = stencilClearValue;
+		m_isMSAA = true;
+	}
 
-        m_hasDepth = true;
-        m_hasStencil = true;
-        m_isCombinedDS = true;
-
-        m_isMSAA = true;
-    }
+	void Framebuffer::addMultisampledDepthStencilTargetTransient(
+		const TextureHandle msaaDepthBuffer,
+		float depthClearValue,
+		uint32_t stencilClearValue,
+		const AttachmentOperations depthOps,
+		const AttachmentOperations stencilOps,
+		const AttachmentResolveMode resolveMode)
+	{
+		m_isMSAA = true;
+		m_depthAttachment.textureHandle = msaaDepthBuffer;
+		//m_depthAttachment.resolveImage;
+		m_depthAttachment.attachmentOperations = depthOps;
+		m_depthAttachment.clearValue.depthStencil.depth = depthClearValue;
+		//m_depthAttachment. = resolveMode;
 
 
+		m_stencilAttachment.textureHandle = msaaDepthBuffer;
+		m_stencilAttachment.attachmentOperations = stencilOps;
+		m_stencilAttachment.clearValue.depthStencil.stencil = stencilClearValue;
+
+		m_hasDepth = true;
+		m_hasStencil = true;
+		m_isCombinedDS = true;
+
+		m_isMSAA = true;
+	}
 
 
+	bool Framebuffer::validateFramebuffer() const
+	{
+		assert(false && "TODO");
+		return false;
+	}
 }

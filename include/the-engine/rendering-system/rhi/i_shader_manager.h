@@ -1,9 +1,8 @@
 #pragma once
-#include <map>
 #include <string>
-
-#include <rendering-system/engine_handles.h>
-#include <platform/file-system/path.h>
+#include <the-engine/rendering-system/types/rendering_system_handles.h>
+#include <the-engine/rendering-system/types/pipeline/pipeline_data_structures.h>
+#include <the-engine/utils/stack_vector.h>
 
 
 
@@ -11,48 +10,28 @@
 namespace TheEngine::RenderingSystem
 {
 	
-	enum class ShaderType
-	{
-		VERTEX,
-		FRAGMENT,
-		COMPUTE,
-		GEOMETRY,
-		TESSELLATION_CONTROL,
-		TESSELLATION_EVALUATION
-	};
-	
-	struct ShaderCreateInfo
-	{
-		std::map< ShaderType, std::string> shaderSourceCodes; 
-	};
 
-	struct ShaderCreateInfoFromFile
+
+	struct ShaderStageCreateInfo
 	{
-		std::map< ShaderType, TheEngine::Platform::Path> shaderSourceFilePaths; 
+		ShaderStageFlagBit shaderStageFlagBit{ ShaderStageFlagBit::NONE};
+		std::string codeString;	
 	};
+	using ShaderStageCreateInfoList = StackVector<ShaderStageCreateInfo, 10>;
+
 
 
 	class IShaderManager
 	{
-
-
 	private:
 
 
 	public:
 
-		IShaderManager() = default;
-
 		virtual ~IShaderManager() = default;
-
-		//also add name string
-		virtual const ShaderHandle createShader(ShaderCreateInfo shaderCreateInfo) = 0;
-
-
-
+		virtual const ShaderHandle createShader(const ShaderStageCreateInfoList& shaderStageCreateInfoList) = 0;
+		virtual void destroyShader(const ShaderHandle shaderHandle) = 0;
 
 	};
-
-
 
 }

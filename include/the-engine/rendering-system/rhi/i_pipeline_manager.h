@@ -1,38 +1,20 @@
 #pragma once
-#include <rendering-system/rhi/data-structures/gpu_pipeline_data_structures.h>
-#include <string>
-
+#include <the-engine/rendering-system/types/rendering_system_handles.h>
+#include <the-engine/rendering-system/types/pipeline/pipeline.h>
 
 
 namespace TheEngine::RenderingSystem
 {
-	
 
 	class IPipelineManager
 	{
-
 	private:
 
-
-
-
-		
 	public:
-		
-		IPipelineManager() = default;
-		virtual ~IPipelineManager() = default;
 
+		//virtual PipelineHandle createPipeline(const PipelineCreateHelper& pipelineCreateHelper) = 0;
+		virtual PipelineHandle createPipeline(const PipelineStateObjectCreateInfo& pipelineStateObjectCreateInfo) = 0;
 
-		
-		virtual const PipelineHandle createPipeline(const std::string& name, const PipelineStateCreateInfo& pipelineStateCreateInfo) = 0;
-
-
-
-		virtual void destroyPipeline(const PipelineHandle& pipelineHandle) = 0;
-
-
-		//GETTERS
-		virtual const PipelineHandle getPipelineHandle(const std::string& pipelineName) const = 0;
 
 	};
 

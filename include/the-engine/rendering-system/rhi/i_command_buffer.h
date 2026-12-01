@@ -1,14 +1,15 @@
 #pragma once
-#include <rendering-system/engine_handles.h>
-#include <cstdint>
-#include <core/engine_core_data_types.h>
-#include <rendering-system/rhi/data-structures/gpu_texture_data_structures.h>
+#include <the-engine/rendering-system/types/rendering_system_handles.h>
 
+
+#include <cstdint>
+#include <the-engine/core/engine_core_data_types.h>
+#include <the-engine/rendering-system/types/texture.h>
 
 namespace TheEngine::RenderingSystem
 {
     class Framebuffer;
-
+  
     class ICommandBuffer
     {
 
@@ -34,7 +35,7 @@ namespace TheEngine::RenderingSystem
         const bool isRecording() const
         {
             return m_isRecording;
-        }
+        };
 
 
 
@@ -71,11 +72,11 @@ namespace TheEngine::RenderingSystem
         virtual void bindIndexBuffer(const BufferHandle& bufferHandle) = 0;
 
 
-        virtual void setPushConstants(const void* data, uint32_t size, uint32_t offset = 0) = 0;
+        virtual void setPushConstants(const void* data, uint32_t size) = 0;
 
         // Barriers
         virtual void insertImageBarrier(const TextureHandle texturehandle, const TextureLayout srcLayout, const TextureLayout dstLayout) = 0;
-
+        virtual void insertImageBarrierForSwapChainImage(const TextureLayout srcLayout, const TextureLayout dstLayout) = 0;
 
 
 

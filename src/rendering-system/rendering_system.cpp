@@ -1,92 +1,86 @@
-#include <rendering-system/rendering_system.h>
-#include <rendering-system/rendering_system_data_types.h>
-#include <rendering-system/rhi/i_render_device.h>
-#include <rendering-system/gpu-resource-system/gpu_resource_system.h>
+#include <the-engine/rendering-system/rendering_system.h>
 
+#include <the-engine/rendering-system/rhi/i_render_device.h>
+#include <the-engine/rendering-system/rhi/i_presentation_system.h>
+#include <the-engine/rendering-system/rhi/i_transfer_manager.h>
 
-#include <rendering-system/rhi/i_presentation_system.h>
-#include <rendering-system/rhi/i_transfer_manager.h>
-#include <rendering-system/rhi/i_command_buffer.h>
-#include <rendering-system/rhi/i_pipeline_manager.h>
-#include <rendering-system/rhi/framebuffer.h>
-
-#include <utils/event-bus/event_bus.h>
 
 namespace TheEngine::RenderingSystem
 {
 
 
-	WindowExtent RenderingSystem::getExtent() const
-	{ 
-		return m_windowExtent; 
-	}
-
-
-
-
-
-	void RenderingSystem::registerOnEventBus(EventBus& bus)
+	void RenderingSystem::onWindowCreate(const WindowExtent& windowExtent)
 	{
-
-		m_eventBusConnection = bus.subscribe(EngineEventType::WINDOW_RESIZE, [this](const EngineEvent& event)
-			{
-				this->resizeWindow(event.windowResizeEvent.extend);
-			});
-
-
+		m_renderingSystemState = RenderingSystemState::NOT_READY_TO_RENDER;
+		m_renderDevice.waitTillGPUIdle();
+		m_windowExtent = windowExtent;
+		m_presentationSystem.onWindowCreate(windowExtent);
+		m_renderGraph.onWindowResize(windowExtent);
+		m_renderingSystemState = RenderingSystemState::READY_TO_RENDER;
 	}
 
-
-
-	void RenderingSystem::resizeWindow(const WindowExtent& extent)
+	void RenderingSystem::onWindowResize(const WindowExtent& windowExtent)
 	{
-		m_presentationSystem.resizeWindow(extent);
-		m_windowExtent = extent;
-		m_renderGraph.onWindowResize(extent);
+		m_renderingSystemState = RenderingSystemState::NOT_READY_TO_RENDER;
+		m_renderDevice.waitTillGPUIdle();
+		m_windowExtent = windowExtent;
+		m_presentationSystem.onWindowResize(windowExtent);
+		m_renderGraph.onWindowResize(windowExtent);
+		m_renderingSystemState = RenderingSystemState::READY_TO_RENDER;
+	}
+
+	void RenderingSystem::onWindowDestroy()
+	{
+		m_renderingSystemState = RenderingSystemState::NOT_READY_TO_RENDER;
+		m_renderDevice.waitTillGPUIdle();
 	}
 
 
-	RenderingSystem::RenderingSystem(IRenderDevice& renderDevice, TheEngine::Platform::FileSystem& filesystem,const WindowExtent& windowExtent) :
+
+
+
+
+	RenderingSystem::RenderingSystem(IRenderDevice& renderDevice, TheEngine::Platform::IFileSystem& filesystem) :
 
 		m_renderDevice(renderDevice),
-		m_shaderSystem(filesystem, m_renderDevice.getShaderManager()),
-		m_pipelineSystem(m_renderDevice,filesystem, m_shaderSystem),
-	    m_presentationSystem(m_renderDevice.getPresentationSystem()),
-		m_gpuResourceSystem( std::make_unique<GPUResourceSystem>(m_renderDevice)),
-		m_renderGraph(m_renderDevice, RenderPassSetupContext{ .pipelineSystem = m_pipelineSystem ,.shaderSystem = m_shaderSystem,.windowExtent = windowExtent },*m_gpuResourceSystem)
+		m_pipelineSystem(m_renderDevice.getPipelineManager(), m_renderDevice.getShaderManager(), filesystem),
+		m_presentationSystem(m_renderDevice.getPresentationSystem()),
+		m_renderGraph(m_renderDevice, m_pipelineSystem)
 	{
 
-		
+
 
 
 
 	}
 
 
-
-
-	RenderingSystem::~RenderingSystem()
+	WindowExtent RenderingSystem::getWindowExtent() const
 	{
+		return m_windowExtent;
+	}
 
+	RenderingSubsystems RenderingSystem::getRenderingSubsystems()
+	{
+		RenderingSubsystems renderingSubsystems{
+			.bufferManager = m_renderDevice.getBufferManager(),
+			.transferManager = m_renderDevice.getTransferManager() };
 
+		return renderingSubsystems;
 	}
 
 
-
-
-	GPUResourceSystem& RenderingSystem::getGPUResourceSystem()
-	{
-		return *m_gpuResourceSystem;
-	}
-
-
-	void RenderingSystem::startRender(const UserPassData userPassData)
+	void RenderingSystem::startRender(void* userPassDataPtr)
 	{
 
 
-		
-		m_renderDevice.getTransferManager().flush();
 
+		//m_renderDevice.getTransferManager().flush();
+
+		if (m_renderingSystemState != RenderingSystemState::READY_TO_RENDER)
+		{
+			return;
+		}
 
 		m_presentationSystem.startFrame();
 
@@ -94,8 +88,8 @@ namespace TheEngine::RenderingSystem
 
 		// tell the device (and its internal managers) to prepare for this frame
 		//very important
-		m_renderDevice.beginFrame(frameIndex);
-		
+		//m_renderDevice.beginFrame(frameIndex);
+
 
 
 		auto& commandBuffer = m_presentationSystem.getRenderCommandBuffer();
@@ -103,8 +97,9 @@ namespace TheEngine::RenderingSystem
 		RenderPassExecuteContext renderPassExecuteContext
 		{
 			.cmd = commandBuffer,
-			.userPassData = userPassData,
-			.windowExtend = m_windowExtent
+			.windowExtent = m_windowExtent,
+			.userPassDataPtr = userPassDataPtr,
+
 		};
 
 
@@ -127,11 +122,10 @@ namespace TheEngine::RenderingSystem
 	}
 
 
+
 	RenderGraph& RenderingSystem::getRenderGraph()
 	{
 		return m_renderGraph;
 	}
-
-
 
 }

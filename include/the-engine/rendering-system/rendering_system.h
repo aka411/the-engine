@@ -1,88 +1,86 @@
 #pragma once
-#include <memory>
-#include <vector>
-#include <rendering-system/rendering_system_data_types.h>
-#include <rendering-system/shader_system.h>
-#include <rendering-system/pipeline_system.h>
-#include <rendering-system/render-graph/render_graph.h>
-#include <utils/event-bus/event_bus_connection.h>
-
-
+#include <the-engine/core/engine_core_data_types.h>
+#include <the-engine/rendering-system/pipeline_system.h>
+#include  <the-engine/rendering-system/render-graph/render_graph.h>
+#include <the-engine/rendering-system/rhi/i_buffer_manager.h>
+#include <the-engine/rendering-system/rhi/i_transfer_manager.h>
 
 namespace TheEngine::Platform
 {
-	class Platform;
+	class IFileSystem;
 }
-
 
 namespace TheEngine
 {
-	class EventBus;
+	class Engine;
 }
-
 
 namespace TheEngine::RenderingSystem
 {
 
 	class IPresentationSystem;
-
-
-	class GPUResourceSystem;
 	class IRenderDevice;
 
+	struct RenderingSubsystems
+	{
+		IBufferManager& bufferManager;
+		ITransferManager& transferManager;
+	};
 
 	class RenderingSystem
 	{
-	private:
 
+	private:
 
 		IRenderDevice& m_renderDevice;
-
-		std::unique_ptr<GPUResourceSystem>  m_gpuResourceSystem;
-
 		IPresentationSystem& m_presentationSystem;
 
-	private:
 
-		ShaderSystem m_shaderSystem;
-	
 		PipelineSystem m_pipelineSystem;
 
 
-	private:
-
 		RenderGraph m_renderGraph;
 
-		WindowExtent m_windowExtent;
-		EventBusConnection m_eventBusConnection;
+		enum class RenderingSystemState
+		{
+			READY_TO_RENDER,
+			NOT_READY_TO_RENDER
+		};
 
-	private:
+		RenderingSystemState m_renderingSystemState{ RenderingSystemState::NOT_READY_TO_RENDER};
 
-		void resizeWindow(const WindowExtent& extent);
+
+		WindowExtent m_windowExtent{};
+
+	protected:
+
+		friend class ::TheEngine::Engine;
+		//friend class Engine;
+		void onWindowCreate(const WindowExtent& windowExtent);
+		void onWindowResize(const WindowExtent& windowExtent);
+		void onWindowDestroy();
 
 	public:
 
 
-		RenderingSystem(IRenderDevice& renderDevice, TheEngine::Platform::FileSystem& filesystem, const WindowExtent& windowExtent);
-		~RenderingSystem();
+		RenderingSystem(IRenderDevice& renderDevice, TheEngine::Platform::IFileSystem& filesystem);
 
-		void registerOnEventBus(EventBus& bus);
-
-		GPUResourceSystem& getGPUResourceSystem();
+		~RenderingSystem() = default;
 
 
 
-		void startRender(const UserPassData userPassData);
+		WindowExtent getWindowExtent() const;
+		RenderingSubsystems getRenderingSubsystems();
 
-		
-		WindowExtent getExtent() const;
-
+		void startRender(void* userPassDataPtr);
 
 		RenderGraph& getRenderGraph();
-	
 
 
 	};
+
+
+
 
 
 }
