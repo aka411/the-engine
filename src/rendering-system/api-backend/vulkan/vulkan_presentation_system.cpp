@@ -1,85 +1,71 @@
-#include <assert.h>
+
+#include <the-engine/rendering-system/api-backend/vulkan/vulkan_presentation_system.h>
+#include <the-engine/rendering-system/api-backend/vulkan/vulkan_render_device.h>
+
+#include <cassert>
 #include <iostream>
-
-#include <volk.h>
-
-#include <rendering-system/api-backend/vulkan/vulkan_presentation_system.h>
-#include <rendering-system/api-backend/vulkan/vulkan_command_buffer.h>
-#include <rendering-system/api-backend/vulkan/vulkan_render_device.h>
-#include <rendering-system/api-backend/vulkan/vulkan_command_buffer_manager.h>
-#include <rendering-system/api-backend/vulkan/utils/vulkan_helper.h>
-#include <rendering-system/api-backend/vulkan/utils/vulkan_image_barrier_helper.h>
-
 
 
 namespace TheEngine::RenderingSystem::VulkanBackend
 {
 
-
-
-
-
-
-
-	void VulkanPresentationSystem::resizeWindow(const WindowExtent& extent)
-	{
-		m_vulkanSwapchainManager.recreateSwapchain(extent.framebuffer.width, extent.framebuffer.height);
-	}
-
-
-
-	VulkanPresentationSystem::VulkanPresentationSystem(VulkanContext& vulkanContext, VulkanSwapchainManager& vulkanSwapchainManager, VulkanCommandBufferManager& vulkanCommandBufferManager) :
-		m_vulkanSwapchainManager(vulkanSwapchainManager),
-		m_vulkanContext(vulkanContext),
-		m_vulkanCommandBufferManager(vulkanCommandBufferManager)
-
+	void VulkanPresentationSystem::initialize(const size_t numOfFramesInFlight)
 	{
 
-		for (auto& frame : m_frames)
+		VulkanQueueCapability vulkanQueueCapability{};
+		vulkanQueueCapability.setUnifiedQueue();
+
+		m_presentationFrames.resize(numOfFramesInFlight);
+		for (auto& frame : m_presentationFrames)
 		{
 
-			frame.vulkanCommandBuffer = std::make_unique<VulkanCommandBuffer>(m_vulkanCommandBufferManager.getCommandBuffer(TheEngine::RenderingSystem::VulkanBackend::QueueType::UNIFIED));
-			frame.inFlightFence = createVkFence(m_vulkanContext.vkDevice);
-			frame.imageAvailableSem = createVkSemaphore(m_vulkanContext.vkDevice);
-			frame.renderFinishedSem = createVkSemaphore(m_vulkanContext.vkDevice);
+			frame.vulkanCommandBuffer.emplace(m_vulkanRenderDevice.createVulkanCommandBuffer(
+				VulkanCommandBufferPoolType::RESETTABLE,
+				vulkanQueueCapability));
+
+			frame.inFlightFence = m_vulkanRenderDevice.createVkFence(true);
+			frame.imageAvailableSemaphore = m_vulkanRenderDevice.createVkSemaphore();
+			frame.renderFinishedSemaphore = m_vulkanRenderDevice.createVkSemaphore();
 		}
 
-	}
-
-
-
-	VulkanPresentationSystem::~VulkanPresentationSystem()
-	{
-
-		//TODO : Implement this later
 
 
 	}
 
-	void VulkanPresentationSystem::startFrame()
+
+	VulkanPresentationSystem::VulkanPresentationSystem(VulkanRenderDevice& vulkanRenderDevice) :
+		m_vulkanRenderDevice{ vulkanRenderDevice },
+		m_vulkanSwapchainManager{ vulkanRenderDevice }
 	{
 
-		const VkDevice& logicalDevice = m_vulkanContext.vkDevice;
+
+	}
 
 
-		if (vkWaitForFences(logicalDevice, 1, &m_frames[m_currentFrame].inFlightFence, VK_TRUE, std::numeric_limits<uint64_t>::max()) != VK_SUCCESS)
+
+	void VulkanPresentationSystem::startFrame() 
+	{
+
+		const VkDevice& logicalDevice = m_vulkanRenderDevice.getVkDevice();
+
+
+		if (vkWaitForFences(logicalDevice,
+			1, &m_presentationFrames[m_currentFrame].inFlightFence,
+			VK_TRUE, std::numeric_limits<uint64_t>::max()) != VK_SUCCESS)
 		{
 			assert(false && "Failed to wait for in-flight fence!");
 		}
 
 
 		// Reset the fence now that we know the previous frame is complete.
-		vkResetFences(logicalDevice, 1, &m_frames[m_currentFrame].inFlightFence);
-
-
-
+		vkResetFences(logicalDevice, 1, &m_presentationFrames[m_currentFrame].inFlightFence);
 
 
 
 		VkResult acquireResult = vkAcquireNextImageKHR(
 			logicalDevice, m_vulkanSwapchainManager.getVkSwapchainKHR(),//------>(2)
 			std::numeric_limits<uint64_t>::max(),
-			m_frames[m_currentFrame].imageAvailableSem,
+			m_presentationFrames[m_currentFrame].imageAvailableSemaphore,
 			VK_NULL_HANDLE,
 			&m_currentAcquiredImageIndex);
 
@@ -89,67 +75,47 @@ namespace TheEngine::RenderingSystem::VulkanBackend
 		}
 
 
-		m_vulkanSwapchainManager.setCurrentImageAquiredIndex(m_currentAcquiredImageIndex);
-
-
-		VulkanCommandBuffer& commandBuffer = *m_frames[m_currentFrame].vulkanCommandBuffer;
-
+		VulkanCommandBuffer& commandBuffer = *m_presentationFrames[m_currentFrame].vulkanCommandBuffer;
 
 		commandBuffer.reset();
-
-
-
-
-
 	}
-
 
 	const int VulkanPresentationSystem::getCurrentFrameIndex() const
 	{
 		return m_currentFrame;
 	}
-
-
+	
+	const int VulkanPresentationSystem::getTotalNumberOfFrames() const
+	{
+		return m_vulkanSwapchainManager.getSwapchainCount();
+	}
+	
+	//Implcity know which frame its from 
 	ICommandBuffer& VulkanPresentationSystem::getRenderCommandBuffer()
 	{
 
-
-		return static_cast<ICommandBuffer&>(*m_frames[m_currentFrame].vulkanCommandBuffer);
-
-		
+		return m_presentationFrames[m_currentFrame].vulkanCommandBuffer.value();
 	}
-
-
-
-	VulkanImageViewCombined VulkanPresentationSystem::getVulkanImageViewCombinedSwapchain(const int frameIndex)
-	{
-
-
-		return m_vulkanSwapchainManager.getVulkanImageViewCombinedSwapchain(m_currentFrame);
-
-	}
-
-
-
 
 	void VulkanPresentationSystem::submitRenderCommandBuffer(ICommandBuffer& commandBuffer)
 	{
 
-
-
 		VulkanCommandBuffer& vulkanCommandBuffer = dynamic_cast<VulkanCommandBuffer&>(commandBuffer);
 
 
-		vkCmdEndRendering(vulkanCommandBuffer.getVkCommandBuffer());
+		vulkanCommandBuffer.endRendering();
 
 
+		auto swapChain = m_vulkanSwapchainManager.getVulkanImageViewCombinedSwapchain(m_currentAcquiredImageIndex);
 
-		vulkanCommandBuffer.insertImageBarrier(SWAP_CHAIN_IMAGE_TEXTURE_HANDLE, TextureLayout::COLOR_ATTACHMENT, TextureLayout::PRESENT_SRC);
+		vulkanCommandBuffer.insertImageBarrier(
+			swapChain.image,
+			swapChain.imageView,
+			TextureLayout::COLOR_ATTACHMENT,
+			TextureLayout::PRESENT_SRC);
+		
 
 		vulkanCommandBuffer.endCommandBuffer();
-
-
-
 
 
 
@@ -157,7 +123,7 @@ namespace TheEngine::RenderingSystem::VulkanBackend
 		submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
 
 		//To wait for image to be available
-		VkSemaphore waitSemaphores[] = { m_frames[m_currentFrame].imageAvailableSem };
+		VkSemaphore waitSemaphores[] = { m_presentationFrames[m_currentFrame].imageAvailableSemaphore };
 		VkPipelineStageFlags waitStages[] = { VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT };
 		submitInfo.waitSemaphoreCount = 1;
 		submitInfo.pWaitSemaphores = waitSemaphores;
@@ -168,14 +134,14 @@ namespace TheEngine::RenderingSystem::VulkanBackend
 
 
 		// To Signal Render Complete
-		VkSemaphore signalSemaphores[] = { m_frames[m_currentFrame].renderFinishedSem };
+		VkSemaphore signalSemaphores[] = { m_presentationFrames[m_currentFrame].renderFinishedSemaphore };
 
 		submitInfo.signalSemaphoreCount = 1;
 		submitInfo.pSignalSemaphores = signalSemaphores;
 
 
 		//The fence added here is to be waited on before resetting command buffer
-		if (vkQueueSubmit(vulkanCommandBuffer.getVulkanTargetQueue(), 1, &submitInfo, m_frames[m_currentFrame].inFlightFence) != VK_SUCCESS)
+		if (vkQueueSubmit(vulkanCommandBuffer.getVulkanTargetQueue(), 1, &submitInfo, m_presentationFrames[m_currentFrame].inFlightFence) != VK_SUCCESS)
 		{
 			assert(false && "Failed to submit draw command buffer!");
 		}
@@ -200,30 +166,54 @@ namespace TheEngine::RenderingSystem::VulkanBackend
 
 
 
-	
+
 		VkResult result = vkQueuePresentKHR(vulkanCommandBuffer.getVulkanTargetQueue(), &presentInfo);
 
 
 		if (result != VK_SUCCESS)
 		{
-
-
 			//if it fails due  to window resize i cant do anything till i get new dimensions ,
 			//which the render system needs to give to presentation system
 			std::cout << "Presentation System : Presentation failed, but ignored" << std::endl;
 		}
 
 
-
 	}
-
-
-
 
 	void VulkanPresentationSystem::endFrame()
 	{
-		m_currentFrame = (m_currentFrame + 1) % NUMBER_OF_FRAMES_IN_FLIGHT;
+		++m_currentFrame;
+		m_currentFrame = m_currentFrame % m_vulkanSwapchainManager.getSwapchainCount();
+	}
+	
+	VkImageView VulkanPresentationSystem::getVkSwapchainImageView()
+	{
+		return m_vulkanSwapchainManager.getVulkanImageViewCombinedSwapchain(m_currentFrame).imageView;
 	}
 
+	VkImage VulkanPresentationSystem::getVkSwapchainImage()
+	{
+		return m_vulkanSwapchainManager.getVulkanImageViewCombinedSwapchain(m_currentFrame).image;
+	}
 
+	void VulkanPresentationSystem::onWindowCreate(const WindowExtent& windowExtent)
+	{
+
+		m_vulkanSwapchainManager.createSwapchain(windowExtent.framebuffer.width, windowExtent.framebuffer.height);
+		if (!m_isInitialized)
+		{
+			initialize(m_vulkanSwapchainManager.getSwapchainCount());
+			m_isInitialized = true;
+		}
+	}
+
+	void VulkanPresentationSystem::onWindowResize(const WindowExtent& windowExtent)
+	{
+		m_vulkanSwapchainManager.createSwapchain(windowExtent.framebuffer.width, windowExtent.framebuffer.height);
+	}
+	void VulkanPresentationSystem::onWindowDestroy()
+	{
+		assert(false && "To do");
+	}
+	
 }

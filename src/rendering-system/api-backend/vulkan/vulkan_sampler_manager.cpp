@@ -1,44 +1,29 @@
-#include <rendering-system/api-backend/vulkan/vulkan_sampler_manager.h>
-#include <rendering-system/rhi/data-structures/gpu_sampler_data_structures.h>
-#include <rendering-system/api-backend/vulkan/vulkan-only/vulkan_context.h>
+#include <the-engine/rendering-system/api-backend/vulkan/vulkan_sampler_manager.h>
+#include <the-engine/rendering-system/api-backend/vulkan/vulkan_render_device.h>
 
 namespace TheEngine::RenderingSystem::VulkanBackend
 {
 
 
-	VulkanSamplerManager::VulkanSamplerManager(VulkanContext& vulkanContext) :
-		m_vulkanContext(vulkanContext)
+	VulkanSamplerManager::VulkanSamplerManager(VulkanRenderDevice& vulkanRenderDevice) :
+		m_vulkanRenderDevice(vulkanRenderDevice)
 	{
 
 	}
 
 	VulkanSamplerManager::~VulkanSamplerManager()
 	{
-
+		for (auto& vkSampler : m_cachedVulkanSamplers)
+		{
+			vkDestroySampler(
+				m_vulkanRenderDevice.getVkDevice(),
+				vkSampler.second,
+				nullptr);
+		}
 	}
 
-	const SamplerHandle VulkanSamplerManager::getOrCreateSampler(const TheEngine::RenderingSystem::SamplerCreateInfo& samplerCreateInfo)
+	VkSampler VulkanSamplerManager::getVkSampler(const SamplerCreateInfo& samplerCreateInfo)
 	{
-
-
-		
-		SamplerHandle samplerHandle;
-		assert(false && "Vulkan Sampler Manager Not yet complete");
-
-		return SamplerHandle{};
-	}
-
-
-
-
-	VkSampler VulkanSamplerManager::getOrCreateVkSampler(const TheEngine::RenderingSystem::SamplerCreateInfo& samplerCreateInfo)
-	{
-
-		//assert(false && "Vulkan Sampler Manager Not yet complete");
-
-		//This class is hardcoded for MVP
-
-		SamplerHandle samplerHandle;
 
 		if (m_cachedVulkanSamplers.find(samplerCreateInfo) == m_cachedVulkanSamplers.end())
 		{
@@ -67,9 +52,9 @@ namespace TheEngine::RenderingSystem::VulkanBackend
 			samplerInfo.minLod = 0.0f;
 			samplerInfo.maxLod = VK_LOD_CLAMP_NONE;
 
-	
+
 			VkSampler textureSampler;
-			if (vkCreateSampler(m_vulkanContext.vkDevice, &samplerInfo, nullptr, &textureSampler) != VK_SUCCESS)
+			if (vkCreateSampler(m_vulkanRenderDevice.getVkDevice(), &samplerInfo, nullptr, &textureSampler) != VK_SUCCESS)
 			{
 				throw std::runtime_error("failed to create texture sampler!");
 			}
@@ -78,16 +63,11 @@ namespace TheEngine::RenderingSystem::VulkanBackend
 			m_cachedVulkanSamplers[samplerCreateInfo] = textureSampler;
 		}
 
-
-
-
 		return m_cachedVulkanSamplers.at(samplerCreateInfo);
 	}
 
 
 
-	void VulkanSamplerManager::destroySampler(const SamplerHandle& samplerHandle)
-	{
 
-	}
+
 }

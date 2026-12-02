@@ -12,7 +12,7 @@ FetchContent_Declare(
   GIT_TAG        vulkan-sdk-1.4.321.0
 )
 
-#guide volk to where vulkan headers are
+
 set(VULKAN_HEADERS_INSTALL_DIR "${CMAKE_CURRENT_SOURCE_DIR}/vulkan-headers" CACHE PATH "" FORCE)
 FetchContent_MakeAvailable(volk)
 
@@ -80,6 +80,9 @@ FetchContent_MakeAvailable(shaderc-prebuilt-lib)
 
 add_library(VulkanDeps INTERFACE)
 
+target_compile_definitions(VulkanDeps INTERFACE
+VK_NO_PROTOTYPES
+)
 
 target_link_libraries(VulkanDeps INTERFACE
   volk
