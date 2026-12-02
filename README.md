@@ -25,7 +25,7 @@ it acts more as a management layer to handle boilerplate and speed up developmen
   * **Linux**
   * **Android** (Minimum API level 26 and Vulkan 1.3 support)
   
-* **Build System:** CMake (Minimum version 3.17)
+* **Build System:** CMake (Minimum version 3.31.6)
 * **Compiler:** C++ 20 compliant compiler
 
 > **Note:** Vulkan 1.3 is a strict runtime requirement.
