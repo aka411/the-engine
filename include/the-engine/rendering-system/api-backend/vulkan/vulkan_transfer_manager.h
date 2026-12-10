@@ -49,7 +49,7 @@ namespace TheEngine::RenderingSystem::VulkanBackend
 
 		VulkanTransferManager(VulkanRenderDevice& vulkanRenderDevice);
 
-		void upload(std::byte* srcDataPtr, const size_t size, const BufferHandle targetBuffer, const size_t offset) override;
+		void upload(const std::byte* srcDataPtr, const size_t size, const BufferHandle targetBuffer, const size_t offset) override;
 		void upload(std::byte*, const size_t size, const TextureHandle targetTexture) override;
 
 	};

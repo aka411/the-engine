@@ -138,7 +138,7 @@ namespace TheEngine::RenderingSystem::VulkanBackend
 
 
 
-	void VulkanTransferManager::upload(std::byte* srcDataPtr, const size_t size, const BufferHandle targetBuffer, const size_t offset)
+	void VulkanTransferManager::upload(const std::byte* srcDataPtr, const size_t size, const BufferHandle targetBuffer, const size_t offset)
 	{
 
 		//staging buffer not enough
