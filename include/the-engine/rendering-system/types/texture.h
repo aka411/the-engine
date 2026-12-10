@@ -168,9 +168,9 @@ namespace TheEngine::RenderingSystem
 
 		// Creation-only settings
 		TextureLayout initialLayout{ TextureLayout::UNDEFINED };
-		bool useSampler{ true };
+		bool useSampler{ false };
 		SamplerCreateInfo samplerCreateInfo{};
-		bool makeBindless{ true };
+		bool makeBindless{ false };
 	};
 
 
