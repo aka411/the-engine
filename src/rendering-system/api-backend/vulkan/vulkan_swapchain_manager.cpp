@@ -132,7 +132,7 @@ namespace TheEngine::RenderingSystem::VulkanBackend
 			viewInfo.subresourceRange.levelCount = 1;
 			viewInfo.subresourceRange.baseArrayLayer = 0;
 			viewInfo.subresourceRange.layerCount = 1;
-
+		
 
 			if (vkCreateImageView(m_vulkanRenderDevice.getVkDevice(), &viewInfo, nullptr, &swapchainVkImageViews[i]) != VK_SUCCESS)
 			{
@@ -205,10 +205,10 @@ namespace TheEngine::RenderingSystem::VulkanBackend
 	}
 
 
-	VulkanSwapchainManager::VulkanImageViewCombined VulkanSwapchainManager::getVulkanImageViewCombinedSwapchain(const int index) const
+	VulkanSwapchainManager::VulkanImageViewCombined VulkanSwapchainManager::getVulkanImageViewCombinedSwapchain(int aquiredImageViewindex) const
 	{
 
-		return VulkanImageViewCombined{ m_swapchainVkImages[index], m_swapchainVkImageViews[index] };
+		return VulkanImageViewCombined{ m_swapchainVkImages[aquiredImageViewindex], m_swapchainVkImageViews[aquiredImageViewindex] };
 	}
 
 

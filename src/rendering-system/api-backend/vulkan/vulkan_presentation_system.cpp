@@ -188,12 +188,12 @@ namespace TheEngine::RenderingSystem::VulkanBackend
 	
 	VkImageView VulkanPresentationSystem::getVkSwapchainImageView()
 	{
-		return m_vulkanSwapchainManager.getVulkanImageViewCombinedSwapchain(m_currentFrame).imageView;
+		return m_vulkanSwapchainManager.getVulkanImageViewCombinedSwapchain(m_currentAcquiredImageIndex).imageView;
 	}
 
 	VkImage VulkanPresentationSystem::getVkSwapchainImage()
 	{
-		return m_vulkanSwapchainManager.getVulkanImageViewCombinedSwapchain(m_currentFrame).image;
+		return m_vulkanSwapchainManager.getVulkanImageViewCombinedSwapchain(m_currentAcquiredImageIndex).image;
 	}
 
 	void VulkanPresentationSystem::onWindowCreate(const WindowExtent& windowExtent)
