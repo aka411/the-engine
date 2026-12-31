@@ -206,9 +206,9 @@ namespace TheEngine::RenderingSystem::VulkanBackend
 
 
 
-        spvReflectShaderModule.EnumeratePushConstants(&count, nullptr);
+        spvReflectShaderModule.EnumeratePushConstantBlocks(&count, nullptr);
         std::vector<SpvReflectBlockVariable*> enumeratedPushConstant(count);
-        spvReflectShaderModule.EnumeratePushConstants(&count, enumeratedPushConstant.data());
+        spvReflectShaderModule.EnumeratePushConstantBlocks(&count, enumeratedPushConstant.data());
 
         //For some reason push constant layout is a vector
         for (const auto& pushConstant : enumeratedPushConstant)

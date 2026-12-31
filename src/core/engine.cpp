@@ -63,7 +63,7 @@ namespace TheEngine
 
 
 	Engine::Engine(const EngineConfiguration& engineConfiguration) :
-		m_platform(std::move(createPlatform(engineConfiguration))),
+		m_platform(createPlatform(engineConfiguration)),
 		m_renderingSystem(m_platform->getRenderDevice(), *m_platform),
 		m_audioSystem(*m_platform)
 	{
