@@ -1,5 +1,7 @@
 #pragma once
 #include <array>
+#include <cstddef>
+#include <cstdint>
 #include <cassert>
 
 template<typename T, size_t Capacity>
@@ -21,7 +23,7 @@ public:
 	void pushBack(T item)
 	{
 		assert(m_currentSize < Capacity && "Out Of Bounds Write");
-		m_array[m_currentSize++] = std::move(item);
+		m_array[m_currentSize++] = item;
 	}
 
 

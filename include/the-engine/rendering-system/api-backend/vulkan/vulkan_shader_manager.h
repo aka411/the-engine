@@ -1,4 +1,6 @@
 #pragma once
+#include <map>
+
 #include <the-engine/rendering-system/rhi/i_shader_manager.h>
 #include <the-engine/rendering-system/types/rendering_system_handles.h>
 #include <volk.h>
@@ -7,7 +9,6 @@
 #include <the-engine/utils/slot_vector.h>
 #include <spirv_reflect.h>
 #include <the-engine/rendering-system/types/pipeline/descriptor_layouts.h>
-#include <map>
 #include <the-engine/rendering-system/types/pipeline/pipeline_layouts.h>
 
 

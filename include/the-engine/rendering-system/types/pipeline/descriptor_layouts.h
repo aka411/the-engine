@@ -4,6 +4,8 @@
 #include <the-engine/utils/stack_vector.h>
 #include <the-engine/rendering-system/types/pipeline/pipeline_data_structures.h>
 #include <the-engine/rendering-system/types/texture.h>
+#include <cstddef>
+
 
 namespace TheEngine::RenderingSystem
 {
@@ -21,7 +23,7 @@ namespace TheEngine::RenderingSystem
         ShaderStageFlags shaderStageFlags{};
 
         ResourceFormat format{ ResourceFormat::UNKNOWN };
-        TextureType TextureType{ TextureType::UNKNOWN}; //valid only if ResourceType allows
+        TextureType textureType{ TextureType::UNKNOWN}; //valid only if ResourceType allows
         uint32_t count{ 1 };
     };
 
@@ -32,7 +34,7 @@ namespace TheEngine::RenderingSystem
     {
     private:
 
-        static const size_t MAX_BINDINGS_PER_SET{7}; //Arbitary as i have not consulted the specs in vulkan 1.3
+        static constexpr size_t MAX_BINDINGS_PER_SET{7}; //Arbitary as i have not consulted the specs in vulkan 1.3
 
         StackVector<DescriptorBinding, MAX_BINDINGS_PER_SET> m_bindings;
 
@@ -44,6 +46,7 @@ namespace TheEngine::RenderingSystem
         DescriptorSetLayout& addBinding(DescriptorBinding& descriptorBinding)
         {
             m_bindings.pushBack(descriptorBinding);
+            return *this;
         }
         const StackVector<DescriptorBinding, MAX_BINDINGS_PER_SET>& getBindings() const
         {
